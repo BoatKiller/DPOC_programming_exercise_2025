@@ -20,6 +20,7 @@ import numpy as np
 from Const import Const
 from ComputeTransitionProbabilities import compute_transition_probabilities
 from ComputeExpectedStageCosts import compute_expected_stage_cost
+import time
 
 def solution(C: Const) -> tuple[np.array, np.array]:
     """Computes the optimal cost and the optimal control policy. 
@@ -58,13 +59,16 @@ def solution(C: Const) -> tuple[np.array, np.array]:
     Vn = np.zeros(C.K)
 
     numIter = 0
-    maxIters = 300
+    maxIters = 1000
     absErr = 1e-7
+    start = time.time()
 
     while numIter == 0 or np.max(np.abs(V0 - Vn)) > absErr:
         numIter += 1
         if numIter % 10 == 0:
-            print(numIter, np.max(np.abs(V0 - Vn)), np.sum(np.abs(V0 - Vn)))
+            end = time.time()
+            print(numIter, np.max(np.abs(V0 - Vn)), np.sum(np.abs(V0 - Vn)), end - start)
+            start = end
         V0 = Vn.copy()
         Vn = np.ones(C.K) * np.inf
         for i in range(C.K):
