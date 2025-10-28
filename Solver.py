@@ -43,6 +43,9 @@ def solution(C: Const) -> tuple[np.array, np.array]:
     """
     J_opt = np.zeros(C.K)
     u_opt = np.zeros(C.K)
+
+    RTOL = 1e-6
+    ATOL = 1e-7
     
     # You're free to use the functions below, implemented in the previous
     # tasks, or come up with something else.
@@ -60,10 +63,9 @@ def solution(C: Const) -> tuple[np.array, np.array]:
 
     numIter = 0
     maxIters = 1000
-    absErr = 1e-7
     start = time.time()
 
-    while numIter == 0 or np.max(np.abs(V0 - Vn)) > absErr:
+    while numIter == 0 or not np.allclose(V0, Vn, rtol=RTOL, atol=ATOL):
         numIter += 1
         if numIter % 10 == 0:
             end = time.time()
@@ -84,6 +86,6 @@ def solution(C: Const) -> tuple[np.array, np.array]:
             break
     J_opt = Vn
     
-    print("num iters:", numIter)
+    print("num iters:", numIter, np.max(np.abs(V0 - Vn)), np.sum(np.abs(V0 - Vn)), end - start)
     print(J_opt)
     return J_opt, u_opt

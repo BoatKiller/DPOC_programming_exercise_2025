@@ -17,7 +17,7 @@ Institute for Dynamic Systems and Control
 
 import numpy as np
 from Const import Const
-from utils import next_state, spawn_probability
+from utils import next_state
 
 def compute_transition_probabilities(C:Const) -> np.array:
     """Computes the transition probability matrix P.
