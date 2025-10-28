@@ -18,6 +18,8 @@ Institute for Dynamic Systems and Control
 
 import numpy as np
 from Const import Const
+from ComputeTransitionProbabilities import compute_transition_probabilities
+from ComputeExpectedStageCosts import compute_expected_stage_cost
 
 def solution(C: Const) -> tuple[np.array, np.array]:
     """Computes the optimal cost and the optimal control policy. 
@@ -45,10 +47,39 @@ def solution(C: Const) -> tuple[np.array, np.array]:
     # tasks, or come up with something else.
     # If you use them, you need to add the corresponding imports 
     # at the top of this file.
-    # P = compute_transition_probabilities(C)
-    # Q = compute_expected_stage_cost(C)
+    P = compute_transition_probabilities(C)
+    Q = compute_expected_stage_cost(C)
     
     # TODO: implement Value Iteration, Policy Iteration, Linear Programming 
     # or a combination of these
+
+    # Value Iteration
+    V0 = np.zeros(C.K)
+    Vn = np.zeros(C.K)
+
+    numIter = 0
+    maxIters = 300
+    absErr = 1e-7
+
+    while numIter == 0 or np.max(np.abs(V0 - Vn)) > absErr:
+        numIter += 1
+        if numIter % 10 == 0:
+            print(numIter, np.max(np.abs(V0 - Vn)), np.sum(np.abs(V0 - Vn)))
+        V0 = Vn.copy()
+        Vn = np.ones(C.K) * np.inf
+        for i in range(C.K):
+            for l, u in enumerate(C.input_space):
+                # Vn[i] = min(Vn[i], Q[i, l] + sum(P[i, j, l] * V0[j] for j in range(C.K)))
+                new_cost = Q[i, l] + np.dot(P[i, :, l], V0)
+                if new_cost < Vn[i]:
+                    Vn[i] = new_cost
+                    u_opt[i] = u
+
+        if numIter >= maxIters:
+            print("max difference: ", np.max(np.abs(V0 - Vn)))
+            break
+    J_opt = Vn
     
+    print("num iters:", numIter)
+    print(J_opt)
     return J_opt, u_opt
