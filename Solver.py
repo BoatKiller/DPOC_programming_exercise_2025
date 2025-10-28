@@ -84,7 +84,7 @@ def solution(C: Const) -> tuple[np.array, np.array]:
         Vn = np.linalg.solve(np.identity(C.K) - Pi, G)
         # print(numIter, np.max(np.abs(V0 - Vn)), np.max(np.abs((V0 - Vn)/ (ATOL + RTOL * np.abs(V0)))), np.sum(np.abs(V0 - Vn)), end - start)
 
-        for _ in range(20):
+        for _ in range(4):
             V0 = Vn.copy()
             Vn = np.ones(C.K) * np.inf
             for i in range(C.K):
