@@ -126,3 +126,40 @@ def next_state(C: Const, x: Tuple[int, ...], u: int, w_flap: int, spawn_wall: bo
     v_next = int(np.clip(v + u + w_flap - C.g, -C.V_max, C.V_max))
     next_x = tuple([y_next, v_next, *hat_D, *hat_H])
     return next_x, prob
+
+class CacheTransitionProbabilities:
+    # @property
+    def transitionProbabilities(self, C: Const) -> np.array:
+        if not hasattr(self, '_transition_probs') or C != self._cached_C:
+            # Caching
+            P = np.zeros((C.K, C.K, C.L))
+    
+            state_space = C.state_space
+            input_space = C.input_space
+
+            for i in range(C.K):
+                x = state_space[i]
+
+                W_h = C.S_h
+                for l, u in enumerate(input_space):
+                    W_flap = [0]
+                    if u == C.U_strong:
+                        W_flap = range(-C.V_dev, C.V_dev + 1)
+                    for w_flap in W_flap:
+                        # No new wall
+                        ns, prob = next_state(C, x, u, w_flap, False, 0)
+                        if ns is not None and C.is_valid_state(ns):
+                            j = C.state_to_index(ns)
+                            P[i, j, l] += prob
+
+                        # New wall
+                        for w_h in W_h:
+                            ns, prob = next_state(C, x, u, w_flap, True, w_h)
+                            if ns is not None and C.is_valid_state(ns):
+                                j = C.state_to_index(ns)
+                                P[i, j, l] += prob
+            self._transition_probs = P
+            self._cached_C = C
+        return self._transition_probs
+    
+cachedTransProbs = CacheTransitionProbabilities()
