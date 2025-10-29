@@ -41,6 +41,9 @@ def solution(C: Const) -> tuple[np.array, np.array]:
         np.array: The optimal control policy for the stochastic SPP, 
             of shape (C.K,), where each entry is in {0,...,C.L-1}.
     """
+    start = time.time()
+    real_start = start
+
     J_opt = np.zeros(C.K)
     u_opt = np.zeros(C.K)
     l_opt = np.zeros(C.K, dtype=int)
@@ -64,8 +67,6 @@ def solution(C: Const) -> tuple[np.array, np.array]:
 
     numIter = 0
     maxIters = 1000
-    start = time.time()
-    real_start = start
 
     while numIter == 0 or not np.allclose(Vn, V0, rtol=RTOL, atol=ATOL):
         numIter += 1
@@ -73,24 +74,24 @@ def solution(C: Const) -> tuple[np.array, np.array]:
             end = time.time()
             print(numIter, np.max(np.abs(V0 - Vn)), np.max(np.abs((V0 - Vn)/ (ATOL + RTOL * np.abs(V0)))), np.sum(np.abs(V0 - Vn)), end - start)
             start = end
-        V0 = Vn.copy()
-        Vn = np.ones(C.K) * np.inf
+        # V0 = Vn.copy()
+        # Vn = np.ones(C.K) * np.inf
 
-        G = np.zeros(C.K)
-        Pi = np.zeros((C.K, C.K))
-        for i in range(C.K):
-            G[i] = Q[i, l_opt[i]]
-            Pi[i, :] = P[i, :, l_opt[i]]
-        Vn = np.linalg.solve(np.identity(C.K) - Pi, G)
+        # G = np.zeros(C.K)
+        # Pi = np.zeros((C.K, C.K))
+        # for i in range(C.K):
+        #     G[i] = Q[i, l_opt[i]]
+        #     Pi[i, :] = P[i, :, l_opt[i]]
+        # Vn = np.linalg.solve(np.identity(C.K) - Pi, G)
         # print(numIter, np.max(np.abs(V0 - Vn)), np.max(np.abs((V0 - Vn)/ (ATOL + RTOL * np.abs(V0)))), np.sum(np.abs(V0 - Vn)), end - start)
 
-        for _ in range(4):
+        for _ in range(10):
             V0 = Vn.copy()
             Vn = np.ones(C.K) * np.inf
             for i in range(C.K):
                 # maxC = np.inf
                 for l, u in enumerate(C.input_space):
-                    new_cost = Q[i, l] + np.dot(P[i, :, l], V0)
+                    new_cost = Q[i, l] + 0.8 * np.dot(P[i, :, l], V0)
                     if new_cost < Vn[i]:
                         Vn[i] = new_cost
                         u_opt[i] = u
