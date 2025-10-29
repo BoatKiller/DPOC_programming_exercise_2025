@@ -74,15 +74,15 @@ def solution(C: Const) -> tuple[np.array, np.array]:
             end = time.time()
             print(numIter, np.max(np.abs(V0 - Vn)), np.max(np.abs((V0 - Vn)/ (ATOL + RTOL * np.abs(V0)))), np.sum(np.abs(V0 - Vn)), end - start)
             start = end
-        # V0 = Vn.copy()
-        # Vn = np.ones(C.K) * np.inf
+        V0 = Vn.copy()
+        Vn = np.ones(C.K) * np.inf
 
-        # G = np.zeros(C.K)
-        # Pi = np.zeros((C.K, C.K))
-        # for i in range(C.K):
-        #     G[i] = Q[i, l_opt[i]]
-        #     Pi[i, :] = P[i, :, l_opt[i]]
-        # Vn = np.linalg.solve(np.identity(C.K) - Pi, G)
+        G = np.zeros(C.K)
+        Pi = np.zeros((C.K, C.K))
+        for i in range(C.K):
+            G[i] = Q[i, l_opt[i]]
+            Pi[i, :] = P[i, :, l_opt[i]]
+        Vn = np.linalg.solve(np.identity(C.K) - Pi, G)
         # print(numIter, np.max(np.abs(V0 - Vn)), np.max(np.abs((V0 - Vn)/ (ATOL + RTOL * np.abs(V0)))), np.sum(np.abs(V0 - Vn)), end - start)
 
         for _ in range(10):
@@ -91,7 +91,7 @@ def solution(C: Const) -> tuple[np.array, np.array]:
             for i in range(C.K):
                 # maxC = np.inf
                 for l, u in enumerate(C.input_space):
-                    new_cost = Q[i, l] + 0.8 * np.dot(P[i, :, l], V0)
+                    new_cost = Q[i, l] + np.dot(P[i, :, l], V0)
                     if new_cost < Vn[i]:
                         Vn[i] = new_cost
                         u_opt[i] = u
