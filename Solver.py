@@ -51,10 +51,10 @@ def solution(C: Const) -> tuple[np.array, np.array]:
     J_opt = np.zeros(C.K)
     u_opt = np.zeros(C.K)
     l_opt = np.zeros(C.K, dtype=int)
-    l_opt_r = np.arange(C.K) * 3
+    # l_opt_r = np.arange(C.K) * 3
     
-    RTOL = 0
-    ATOL = 1e-8
+    # RTOL = 0
+    # ATOL = 1e-8
     
     # You're free to use the functions below, implemented in the previous
     # tasks, or come up with something else.
@@ -63,15 +63,12 @@ def solution(C: Const) -> tuple[np.array, np.array]:
     # P = compute_transition_probabilities(C)
     sP = cachedTransProbs.sparseTransitionProbabilities(C)
     Q = compute_expected_stage_cost(C)
-    
-    # TODO: implement Value Iteration, Policy Iteration, Linear Programming 
-    # or a combination of these
 
-    # Policy Iteration
-    V0 = np.zeros(C.K)
-    Vn = np.zeros(C.K)
+    # Linear Programming
+    # V0 = np.zeros(C.K)
+    # Vn = np.zeros(C.K)
 
-    numIter = 0
+    # numIter = 0
 
 
     start1 = time.time()
@@ -188,17 +185,13 @@ def solution(C: Const) -> tuple[np.array, np.array]:
             
     # J_opt = Vn
 
-    new_costs = [sP[l].dot(J_opt) for l in range(C.L)]
-    # TODO maybe optimize this further :)
-    for i in range(C.K):
-        maxC = np.inf
-        for l, u in enumerate(C.input_space):
-            new_cost = Q[i, l] + new_costs[l][i] # P[i, :, l] could be a sparse matrix (or a row of a sparse matrix)
-            if new_cost < maxC:
-                maxC = new_cost
-                u_opt[i] = u
+    new_costs = scipy.sparse.vstack(sP).dot(J_opt)
+    new_costs = Q.T + new_costs.reshape((C.L, C.K))
+
+    l_opt = np.argmin(new_costs, axis=0)
+    u_opt = np.array(C.input_space)[l_opt]
     
-    print("num iters:", numIter, np.max(np.abs(V0 - Vn)), np.max(np.abs((V0 - Vn)/ (ATOL + RTOL * np.abs(V0)))), np.sum(np.abs(V0 - Vn)))
+    # print("num iters:", numIter, np.max(np.abs(V0 - Vn)), np.max(np.abs((V0 - Vn) / (ATOL + RTOL * np.abs(V0)))), np.sum(np.abs(V0 - Vn)))
     print("total time:", time.time() - real_start)
     print(J_opt)
     return J_opt, u_opt
