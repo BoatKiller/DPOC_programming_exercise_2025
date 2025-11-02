@@ -20,6 +20,7 @@ Institute for Dynamic Systems and Control
 from Const import Const
 from typing import List, Tuple
 import numpy as np
+import scipy.sparse
 
 def spawn_probability(C: Const, s: int) -> float:
     """Distance-dependent spawn probability p_spawn(s).
@@ -84,7 +85,7 @@ def next_state(C: Const, x: Tuple[int, ...], u: int, w_flap: int, spawn_wall: bo
     prob = 1
 
     if u == C.U_strong:
-        prob *= 1 / (2 * C.V_dev + 1)
+        prob *= 1 / len(C.W_v)
     
     if is_collision(C, y, D[0], H[0]):
         return None, 0   # No next state
@@ -128,38 +129,69 @@ def next_state(C: Const, x: Tuple[int, ...], u: int, w_flap: int, spawn_wall: bo
     return next_x, prob
 
 class CacheTransitionProbabilities:
-    # @property
-    def transitionProbabilities(self, C: Const) -> np.array:
-        if not hasattr(self, '_transition_probs') or C != self._cached_C:
-            # Caching
-            P = np.zeros((C.K, C.K, C.L))
-    
-            state_space = C.state_space
-            input_space = C.input_space
+    def _computeCaches(self, C: Const):
+        # Caching
+        P = np.zeros((C.K, C.K, C.L))
+        
+        indptr = np.zeros((C.L, C.K + 1))
+        indices = [[] for _ in range(C.L)]
+        indLen = [0] * C.L
+        data = [[] for _ in range(C.L)]
 
-            for i in range(C.K):
-                x = state_space[i]
+        state_space = C.state_space
+        input_space = C.input_space
+        W_h = C.S_h
 
-                W_h = C.S_h
-                for l, u in enumerate(input_space):
-                    W_flap = [0]
-                    if u == C.U_strong:
-                        W_flap = range(-C.V_dev, C.V_dev + 1)
-                    for w_flap in W_flap:
-                        # No new wall
-                        ns, prob = next_state(C, x, u, w_flap, False, 0)
-                        if ns is not None and C.is_valid_state(ns):
-                            j = C.state_to_index(ns)
-                            P[i, j, l] += prob
+        for i in range(C.K):
+            for l in range(C.L):
+                indptr[l, i] = indLen[l]
+            x = state_space[i]
+            if is_collision(C, x[0], x[2], x[2 + C.M]):
+                continue
+            for l, u in enumerate(input_space):
+                js = set()
+                W_flap = [0]
+                if u == C.U_strong:
+                    W_flap = C.W_v
+                for w_flap in W_flap:
+                    # No new wall
+                    ns, prob = next_state(C, x, u, w_flap, False, 0)
+                    if ns is not None and C.is_valid_state(ns):
+                        j = C.state_to_index(ns)
+                        js.add(j)
+                        P[i, j, l] += prob
 
+                    if C.X - (sum(x[2 : 2 + C.M]) - 1) > C.D_min:
                         # New wall
                         for w_h in W_h:
+                            # TODO move wall update to here instead of recomputing the next state each time
                             ns, prob = next_state(C, x, u, w_flap, True, w_h)
                             if ns is not None and C.is_valid_state(ns):
                                 j = C.state_to_index(ns)
+                                js.add(j)
                                 P[i, j, l] += prob
-            self._transition_probs = P
-            self._cached_C = C
+                for j in js:
+                    indices[l].append(j)
+                    data[l].append(P[i, j, l])
+                    indLen[l] += 1
+        sP = []
+        for l in range(C.L):
+            indptr[l, C.K] = indLen[l]
+            sP.append(scipy.sparse.csr_matrix((data[l], indices[l], indptr[l]), shape=(C.K, C.K)))
+        
+        self._transition_probs = P
+        self._sparse_transition_probs = sP
+        self._cached_C = C
+
+    def sparseTransitionProbabilities(self, C: Const):
+        if not hasattr(self, '_sparse_transition_probs') or C != self._cached_C:
+            self._computeCaches(C)
+        return self._sparse_transition_probs
+
+    # @property
+    def transitionProbabilities(self, C: Const) -> np.array:
+        if not hasattr(self, '_transition_probs') or C != self._cached_C:
+            self._computeCaches(C)
         return self._transition_probs
     
 cachedTransProbs = CacheTransitionProbabilities()
