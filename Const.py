@@ -87,10 +87,10 @@ class Const:
         """
         return list(range(-self.V_dev, self.V_dev + 1))
  
-    D_min: int = 5                  # Minimum spacing between obstacles
+    D_min: int = 4                  # Minimum spacing between obstacles
                                     # (0 < D_min < X)
     G: int = 3                      # Gap size (must be odd)
-    S_h: List[int] = [6, 9, 13]     # Set of admissible gap centers h_i
+    S_h: List[int] = [5, 9, 13]     # Set of admissible gap centers h_i
                                     # (h_i must be in {0, ..., Y-1})
  
     g: int = 1                      # Gravity (downwards accelaration per step)
