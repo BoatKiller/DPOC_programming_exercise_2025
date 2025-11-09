@@ -185,6 +185,9 @@ class Const:
  
         D = list(x[2 : 2 + self.M])
         H = list(x[2 + self.M :])
+        
+        if sum(D) > self.X - 1:
+            return False
  
         if D[1] == 0 and D[0] <= 0:
             return False
