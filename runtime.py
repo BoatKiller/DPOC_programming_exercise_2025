@@ -61,16 +61,22 @@ def run_test(test_dir, test_nr: int) -> None:
     # Compute fresh
     start = time.time()
     P = compute_transition_probabilities(C)
+    sha = np.shape(P)
+    cou = np.count_nonzero(P)
+    print("Shape of P:", sha, cou, cou / (sha[0] * sha[1] * sha[2]))
     Q = compute_expected_stage_cost(C)
     end = time.time()
     pq_time = end - start
     
-    start = time.time()
-    J_opt, u_opt = solution(C)
-    end = time.time()
-    sol_time = end - start
+    numIters = 5
+    sol_time = np.zeros(numIters)
+    for i in range(numIters):
+        start = time.time()
+        J_opt, u_opt = solution(C)
+        end = time.time()
+        sol_time[i] = end - start
 
-    print(f"Test {test_nr}:", pq_time, sol_time)
+    print(f"Test {test_nr}:", pq_time, np.mean(sol_time), np.var(sol_time))
     
 
 def main(test_dir) -> None:

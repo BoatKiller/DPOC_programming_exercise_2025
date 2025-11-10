@@ -95,7 +95,7 @@ def run_test(test_dir, test_nr: int) -> None:
             start = time.time()
             J_opt, u_opt = solution(C)
             end = time.time()
-            if end - start < 0.5 and rng.random() > 0.25:
+            if end - start < 1 and rng.random() > 0.25:
                 continue
             print(f"Test {test_nr}:", end - start, "s", overrides)
             correct = True
