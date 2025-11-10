@@ -76,7 +76,7 @@ def is_collision(C: Const, y: int, d1: int, h1: int) -> bool:
     """
     return (d1 == 0) and not is_in_gap(C, y, h1)
 
-def next_state(C: Const, x: Tuple[int, ...], u: int, w_flap: int, spawn_wall: bool, w_h: int) -> Tuple[Tuple[int, ...], float]:
+def next_state(C: Const, x: Tuple[int, ...], u: int, w_flap: int) -> Tuple[Tuple[int, ...], float, float]:
     # Strong-flap uncertainty
     assert(w_flap == 0 or u == C.U_strong)
     
@@ -105,28 +105,12 @@ def next_state(C: Const, x: Tuple[int, ...], u: int, w_flap: int, spawn_wall: bo
         
     # Check if new obstacle is spawned
     s = (C.X - 1) - sum(hat_D)
-    p_s = spawn_probability(C, s)
-    
-    if spawn_wall:
-        prob *= p_s / len(C.S_h)
-
-        # spawn obstacle
-        k = C.M - 1
-        for i in range(1, C.M - 1):
-            if hat_D[i] == 0:
-                k = i
-                break
-        hat_D[k] = np.clip(s, C.D_min, C.X - 1)
-        hat_H[k] = w_h
-    else:
-        prob *= 1 - p_s
-    
 
     # next-state update
     y_next = int(np.clip(y + v, 0, C.Y - 1))
     v_next = int(np.clip(v + u + w_flap - C.g, -C.V_max, C.V_max))
     next_x = tuple([y_next, v_next, *hat_D, *hat_H])
-    return next_x, prob
+    return next_x, prob, s
 
 class CacheTransitionProbabilities:
     def _computeCaches(self, C: Const):
@@ -155,21 +139,33 @@ class CacheTransitionProbabilities:
                     W_flap = C.W_v
                 for w_flap in W_flap:
                     # No new wall
-                    ns, prob = next_state(C, x, u, w_flap, False, 0)
+                    ns, prob, s = next_state(C, x, u, w_flap)
+                    p_s = spawn_probability(C, s)
+
                     if ns is not None and C.is_valid_state(ns):
                         j = C.state_to_index(ns)
                         js.add(j)
-                        P[i, j, l] += prob
+                        P[i, j, l] += prob * (1 - p_s)
 
+                    # New wall
+                    nsl = list(ns)
                     if C.X - (sum(x[2 : 2 + C.M]) - 1) > C.D_min:
+                        # spawn obstacle
+                        k = C.M - 1
+                        for i in range(1, C.M - 1):
+                            if nsl[2 + i] == 0:
+                                k = i
+                                break
+                        nsl[2 + k] = np.clip(s, C.D_min, C.X - 1)
                         # New wall
                         for w_h in W_h:
-                            # TODO move wall update to here instead of recomputing the next state each time
-                            ns, prob = next_state(C, x, u, w_flap, True, w_h)
-                            if ns is not None and C.is_valid_state(ns):
+                            nsl[2 + C.M + k] = w_h
+
+                            ns = tuple(nsl)
+                            if C.is_valid_state(ns):
                                 j = C.state_to_index(ns)
                                 js.add(j)
-                                P[i, j, l] += prob
+                                P[i, j, l] += prob * p_s / len(C.S_h)
                 for j in js:
                     indices[l].append(j)
                     data[l].append(P[i, j, l])
