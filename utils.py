@@ -147,25 +147,26 @@ class CacheTransitionProbabilities:
                         js.add(j)
                         P[i, j, l] += prob * (1 - p_s)
 
-                    # New wall
-                    nsl = list(ns)
-                    if C.X - (sum(x[2 : 2 + C.M]) - 1) > C.D_min:
-                        # spawn obstacle
-                        k = C.M - 1
-                        for i in range(1, C.M - 1):
-                            if nsl[2 + i] == 0:
-                                k = i
-                                break
-                        nsl[2 + k] = np.clip(s, C.D_min, C.X - 1)
+                    if ns is not None:
                         # New wall
-                        for w_h in W_h:
-                            nsl[2 + C.M + k] = w_h
+                        nsl = list(ns)
+                        if C.X - (sum(x[2 : 2 + C.M]) - 1) > C.D_min:
+                            # spawn obstacle
+                            k = C.M - 1
+                            for i in range(1, C.M - 1):
+                                if nsl[2 + i] == 0:
+                                    k = i
+                                    break
+                            nsl[2 + k] = np.clip(s, C.D_min, C.X - 1)
+                            # New wall
+                            for w_h in W_h:
+                                nsl[2 + C.M + k] = w_h
 
-                            ns = tuple(nsl)
-                            if C.is_valid_state(ns):
-                                j = C.state_to_index(ns)
-                                js.add(j)
-                                P[i, j, l] += prob * p_s / len(C.S_h)
+                                ns = tuple(nsl)
+                                if C.is_valid_state(ns):
+                                    j = C.state_to_index(ns)
+                                    js.add(j)
+                                    P[i, j, l] += prob * p_s / len(C.S_h)
                 for j in js:
                     indices[l].append(j)
                     data[l].append(P[i, j, l])

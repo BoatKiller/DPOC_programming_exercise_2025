@@ -84,7 +84,7 @@ def solution(C: Const) -> tuple[np.array, np.array]:
     print(end1 - start1)
     start1 = end1
 
-    res = linprog(c, A_ub=A, b_ub=b, bounds=bnd, method='highs-ds') # TODO: better evaluate the different methods (average over multiple runs)
+    res = linprog(c, A_ub=A, b_ub=b, bounds=bnd, method='highs-ds', options={'simplex_dual_edge_weight_strategy':'dantzig'}) # ds clearly better than ipm for this problem
     if not res.success:
         print("ERROR, linprog returned:", res)
 

@@ -67,11 +67,11 @@ def run_test(test_dir, test_nr: int) -> None:
         # Q = compute_expected_stage_cost(C)
         end = time.time()
         pq_time[i] = end - start
-        print(pq_time[i])
+        # print(pq_time[i])
     
-    sha = np.shape(P)
-    cou = np.count_nonzero(P)
-    print("Shape of P:", sha, cou, cou / (sha[0] * sha[1] * sha[2]))
+    # sha = np.shape(P)
+    # cou = np.count_nonzero(P)
+    # print("Shape of P:", sha, cou, cou / (sha[0] * sha[1] * sha[2]))
 
     print(f"Test {test_nr}:", np.mean(pq_time), np.var(pq_time))
     
