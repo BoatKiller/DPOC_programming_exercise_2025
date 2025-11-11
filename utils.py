@@ -115,6 +115,28 @@ def next_state(C: Const, x: Tuple[int, ...], u: int, w_flap: int) -> Tuple[Tuple
     return next_x, prob, s
 
 class CacheTransitionProbabilities:
+
+    def state_to_index(self, x: Tuple[int, ...], C: Const) -> int:
+        """Get index of state x = (y, v, d1, d2, ..., dM, h1, h2, ..., hM).
+        
+        Args:
+            x: state tuple (y, v, d1, d2, ..., dM, h1, h2, ..., hM)
+        
+        Returns:
+            int: index of state x in state_space
+            or -1 if x is not a valid state
+        """
+        if not hasattr(self, '_state_indexing'):
+            # print('!!!')
+            # Caching
+            index: dict[Tuple[int, ...], int] = {}
+            for idx, s in enumerate(C.state_space):
+                index[s] = idx
+            self._state_indexing = index
+            
+        val = self._state_indexing.get(x, -1)
+        return val
+
     def _computeCaches(self, C: Const):
         # Caching
         P = np.zeros((C.K, C.K, C.L))
@@ -127,7 +149,8 @@ class CacheTransitionProbabilities:
         state_space = C.state_space
         input_space = C.input_space
         W_h = C.S_h
-        # tot_time = 0
+        tot_time = 0
+        tot_time2 = 0
 
         for i in range(C.K):
             for l in range(C.L):
@@ -153,18 +176,11 @@ class CacheTransitionProbabilities:
 
                     # start = time.time()
                     if ns is not None:
-                        valid = True
-                        try:
-                            j = C.state_to_index(ns)
-                        except:
-                            valid = False
-
-                        if valid:
+                        j = self.state_to_index(ns, C)
+                        if j != -1:
                             js.add(j)
                             P[i, j, l] += prob * (1 - p_s)
 
-                    # end = time.time()
-                    # tot_time += end - start
 
                     if ns is not None and can_spawn_wall:
                         # New wall
@@ -182,16 +198,12 @@ class CacheTransitionProbabilities:
 
                             ns = tuple(nsl)
 
-                            valid = True
-                            try:
-                                j = C.state_to_index(ns)
-                            except:
-                                valid = False
-
-                            if valid:
+                            j = self.state_to_index(ns, C)
+                            if j != -1:
                                 js.add(j)
                                 P[i, j, l] += prob * p_s / len(C.S_h)
-                    
+                    # end = time.time()
+                    # tot_time2 += end - start
                 for j in js:
                     indices[l].append(j)
                     data[l].append(P[i, j, l])
@@ -205,16 +217,20 @@ class CacheTransitionProbabilities:
         self._sparse_transition_probs = sP
         self._cached_C = C
 
-        # print("tot time: ", tot_time)
+        # print("tot time: ", tot_time, tot_time2)
 
     def sparseTransitionProbabilities(self, C: Const):
         if not hasattr(self, '_sparse_transition_probs') or C != self._cached_C:
+            if hasattr(self, '_state_indexing'):
+                del self._state_indexing
             self._computeCaches(C)
         return self._sparse_transition_probs
 
     # @property
     def transitionProbabilities(self, C: Const) -> np.array:
         if not hasattr(self, '_transition_probs') or C != self._cached_C:
+            if hasattr(self, '_state_indexing'):
+                del self._state_indexing
             self._computeCaches(C)
         return self._transition_probs
     

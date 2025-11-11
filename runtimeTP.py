@@ -56,7 +56,7 @@ def run_test(test_dir, test_nr: int) -> None:
     with open(f"{test_dir}/test{test_nr}.pkl", "rb") as f:
         overrides = pickle.load(f)
 
-    numIters = 5
+    numIters = 10
     pq_time = np.zeros(numIters)
     for i in range(numIters):
         C = apply_overrides_and_instantiate(overrides)
