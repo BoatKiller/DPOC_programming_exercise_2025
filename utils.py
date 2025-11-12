@@ -137,85 +137,165 @@ class CacheTransitionProbabilities:
         val = self._state_indexing.get(x, -1)
         return val
 
-    def _computeCaches(self, C: Const):
-        # Caching
-        P = np.zeros((C.K, C.K, C.L))
-        
-        indptr = np.zeros((C.L, C.K + 1))
-        indices = [[] for _ in range(C.L)]
-        indLen = [0] * C.L
-        data = [[] for _ in range(C.L)]
+    def _computeCaches(self, C: Const, caller: str):
 
-        state_space = C.state_space
-        input_space = C.input_space
-        W_h = C.S_h
-        tot_time = 0
-        tot_time2 = 0
+        if caller == 'sparse':
+            # Sparse caching
 
-        for i in range(C.K):
+            data = [[] for _ in range(C.L)]
+            indices = [[] for _ in range(C.L)]
+            rows = [[] for _ in range(C.L)]
+
+            state_space = C.state_space
+            input_space = C.input_space
+            W_h = C.S_h
+
+            # tot_time = 0
+            # tot_time2 = 0
+
+            for i in range(C.K):
+                x = state_space[i]
+
+                if is_collision(C, x[0], x[2], x[2 + C.M]): # not really needed, but nice
+                    continue
+
+                can_spawn_wall = C.X - (sum(x[2 : 2 + C.M]) - 1) > C.D_min
+                for l, u in enumerate(input_space):
+                    probs = {}
+
+                    W_flap = [0]
+                    if u == C.U_strong:
+                        W_flap = C.W_v
+                    for w_flap in W_flap:
+                        # No new wall
+                        # start = time.time()
+                        ns, prob, s = next_state(C, x, u, w_flap)
+                        # end = time.time()
+                        # tot_time += end - start
+                        p_s = spawn_probability(C, s)
+
+                        # start = time.time()
+                        if ns is not None:
+                            j = self.state_to_index(ns, C)
+                            if j != -1:
+                                if j not in probs:
+                                    probs[j] = 0.0
+                                probs[j] += prob * (1 - p_s)
+
+
+                        if ns is not None and can_spawn_wall:
+                            # New wall
+                            nsl = list(ns)
+                            # spawn obstacle
+                            k = C.M - 1
+                            for i in range(1, C.M - 1):
+                                if nsl[2 + i] == 0:
+                                    k = i
+                                    break
+                            nsl[2 + k] = np.clip(s, C.D_min, C.X - 1)
+                            # New wall
+                            for w_h in W_h:
+                                nsl[2 + C.M + k] = w_h
+
+                                ns = tuple(nsl)
+
+                                j = self.state_to_index(ns, C)
+                                if j != -1:
+                                    if j not in probs:
+                                        probs[j] = 0.0
+                                    probs[j] += prob * p_s / len(C.S_h)
+                        # end = time.time()
+                        # tot_time2 += end - start
+                    for j, prob in probs.items():
+                        rows[l].append(i)
+                        indices[l].append(j)
+                        data[l].append(prob)
+            sP = []
             for l in range(C.L):
-                indptr[l, i] = indLen[l]
-            x = state_space[i]
+                sP_l_coo = scipy.sparse.coo_matrix((data[l], (rows[l], indices[l])), shape=(C.K, C.K))
+                sP.append(sP_l_coo.tocsr())
+            
+            self._sparse_transition_probs = sP
+            self._cached_C = C
+        else:
+            # Normal caching
+            P = np.zeros((C.K, C.K, C.L))
+            
+            indptr = np.zeros((C.L, C.K + 1))
+            indices = [[] for _ in range(C.L)]
+            indLen = [0] * C.L
+            data = [[] for _ in range(C.L)]
 
-            if is_collision(C, x[0], x[2], x[2 + C.M]): # not really needed, but nice
-                continue
+            state_space = C.state_space
+            input_space = C.input_space
+            W_h = C.S_h
+            # tot_time = 0
+            # tot_time2 = 0
 
-            can_spawn_wall = C.X - (sum(x[2 : 2 + C.M]) - 1) > C.D_min
-            for l, u in enumerate(input_space):
-                js = set()
-                W_flap = [0]
-                if u == C.U_strong:
-                    W_flap = C.W_v
-                for w_flap in W_flap:
-                    # No new wall
-                    # start = time.time()
-                    ns, prob, s = next_state(C, x, u, w_flap)
-                    # end = time.time()
-                    # tot_time += end - start
-                    p_s = spawn_probability(C, s)
+            for i in range(C.K):
+                for l in range(C.L):
+                    indptr[l, i] = indLen[l]
+                x = state_space[i]
 
-                    # start = time.time()
-                    if ns is not None:
-                        j = self.state_to_index(ns, C)
-                        if j != -1:
-                            js.add(j)
-                            P[i, j, l] += prob * (1 - p_s)
+                if is_collision(C, x[0], x[2], x[2 + C.M]): # not really needed, but nice
+                    continue
 
+                can_spawn_wall = C.X - (sum(x[2 : 2 + C.M]) - 1) > C.D_min
+                for l, u in enumerate(input_space):
+                    js = set()
+                    W_flap = [0]
+                    if u == C.U_strong:
+                        W_flap = C.W_v
+                    for w_flap in W_flap:
+                        # No new wall
+                        # start = time.time()
+                        ns, prob, s = next_state(C, x, u, w_flap)
+                        # end = time.time()
+                        # tot_time += end - start
+                        p_s = spawn_probability(C, s)
 
-                    if ns is not None and can_spawn_wall:
-                        # New wall
-                        nsl = list(ns)
-                        # spawn obstacle
-                        k = C.M - 1
-                        for i in range(1, C.M - 1):
-                            if nsl[2 + i] == 0:
-                                k = i
-                                break
-                        nsl[2 + k] = np.clip(s, C.D_min, C.X - 1)
-                        # New wall
-                        for w_h in W_h:
-                            nsl[2 + C.M + k] = w_h
-
-                            ns = tuple(nsl)
-
+                        # start = time.time()
+                        if ns is not None:
                             j = self.state_to_index(ns, C)
                             if j != -1:
                                 js.add(j)
-                                P[i, j, l] += prob * p_s / len(C.S_h)
-                    # end = time.time()
-                    # tot_time2 += end - start
-                for j in js:
-                    indices[l].append(j)
-                    data[l].append(P[i, j, l])
-                    indLen[l] += 1
-        sP = []
-        for l in range(C.L):
-            indptr[l, C.K] = indLen[l]
-            sP.append(scipy.sparse.csr_matrix((data[l], indices[l], indptr[l]), shape=(C.K, C.K)))
-        
-        self._transition_probs = P
-        self._sparse_transition_probs = sP
-        self._cached_C = C
+                                P[i, j, l] += prob * (1 - p_s)
+
+
+                        if ns is not None and can_spawn_wall:
+                            # New wall
+                            nsl = list(ns)
+                            # spawn obstacle
+                            k = C.M - 1
+                            for i in range(1, C.M - 1):
+                                if nsl[2 + i] == 0:
+                                    k = i
+                                    break
+                            nsl[2 + k] = np.clip(s, C.D_min, C.X - 1)
+                            # New wall
+                            for w_h in W_h:
+                                nsl[2 + C.M + k] = w_h
+
+                                ns = tuple(nsl)
+
+                                j = self.state_to_index(ns, C)
+                                if j != -1:
+                                    js.add(j)
+                                    P[i, j, l] += prob * p_s / len(C.S_h)
+                        # end = time.time()
+                        # tot_time2 += end - start
+                    for j in js:
+                        indices[l].append(j)
+                        data[l].append(P[i, j, l])
+                        indLen[l] += 1
+            sP = []
+            for l in range(C.L):
+                indptr[l, C.K] = indLen[l]
+                sP.append(scipy.sparse.csr_matrix((data[l], indices[l], indptr[l]), shape=(C.K, C.K)))
+            
+            self._transition_probs = P
+            self._sparse_transition_probs = sP
+            self._cached_C = C
 
         # print("tot time: ", tot_time, tot_time2)
 
@@ -223,7 +303,7 @@ class CacheTransitionProbabilities:
         if not hasattr(self, '_sparse_transition_probs') or C != self._cached_C:
             if hasattr(self, '_state_indexing'):
                 del self._state_indexing
-            self._computeCaches(C)
+            self._computeCaches(C, caller='sparse')
         return self._sparse_transition_probs
 
     # @property
@@ -231,7 +311,7 @@ class CacheTransitionProbabilities:
         if not hasattr(self, '_transition_probs') or C != self._cached_C:
             if hasattr(self, '_state_indexing'):
                 del self._state_indexing
-            self._computeCaches(C)
+            self._computeCaches(C, caller='normal')
         return self._transition_probs
     
 cachedTransProbs = CacheTransitionProbabilities()
