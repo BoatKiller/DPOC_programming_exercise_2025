@@ -188,9 +188,9 @@ class CacheTransitionProbabilities:
                             nsl = list(ns)
                             # spawn obstacle
                             k = C.M - 1
-                            for i in range(1, C.M - 1):
-                                if nsl[2 + i] == 0:
-                                    k = i
+                            for ii in range(1, C.M - 1):
+                                if nsl[2 + ii] == 0:
+                                    k = ii
                                     break
                             nsl[2 + k] = np.clip(s, C.D_min, C.X - 1)
                             # New wall
@@ -267,9 +267,9 @@ class CacheTransitionProbabilities:
                             nsl = list(ns)
                             # spawn obstacle
                             k = C.M - 1
-                            for i in range(1, C.M - 1):
-                                if nsl[2 + i] == 0:
-                                    k = i
+                            for ii in range(1, C.M - 1):
+                                if nsl[2 + ii] == 0:
+                                    k = ii
                                     break
                             nsl[2 + k] = np.clip(s, C.D_min, C.X - 1)
                             # New wall
