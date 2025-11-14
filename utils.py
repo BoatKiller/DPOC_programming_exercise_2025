@@ -77,43 +77,6 @@ def is_collision(C: Const, y: int, d1: int, h1: int) -> bool:
     """
     return (d1 == 0) and not is_in_gap(C, y, h1)
 
-def next_state(C: Const, x: Tuple[int, ...], u: int, w_flap: int) -> Tuple[Tuple[int, ...], float, float]:
-    # Strong-flap uncertainty
-    assert(w_flap == 0 or u == C.U_strong)
-    
-    # TODO memoize new states (except for velocity)
-    # state unpacking
-    y, v, hat_D, hat_H = x[0], x[1], list(x[2 : 2 + C.M]), list(x[2 + C.M :])
-    prob = 1.0
-
-    if u == C.U_strong:
-        prob *= 1.0 / len(C.W_v)
-    
-    # if is_collision(C, y, hat_D[0], hat_H[0]):
-    #     return None, 0.0, 0.0   # No next state
-    
-    # Pre-spawn update
-    # hat_D, hat_H = D.copy(), H.copy()
-    if is_passing(C, y, hat_D[0], hat_H[0]):
-        hat_D[0] = hat_D[1] - 1
-        hat_H[0] = hat_H[1]
-        for i in range(1, C.M - 1):
-            hat_D[i] = hat_D[i + 1]
-            hat_H[i] = hat_H[i + 1]
-        hat_D[C.M-1] = 0
-        hat_H[C.M-1] = C.S_h[0]
-    else:
-        hat_D[0] = hat_D[0] - 1
-        
-    # Check if new obstacle is spawned
-    s = (C.X - 1) - sum(hat_D)
-
-    # next-state update
-    y_next = int(np.clip(y + v, 0, C.Y - 1))
-    v_next = int(np.clip(v + u + w_flap - C.g, -C.V_max, C.V_max))
-    next_x = (y_next, v_next, *hat_D, *hat_H)
-    return next_x, prob, s
-
 class CacheTransitionProbabilities:
 
     def state_to_index(self, x: Tuple[int, ...], C: Const) -> int:
@@ -143,8 +106,8 @@ class CacheTransitionProbabilities:
             # Sparse caching
 
             data = [[] for _ in range(C.L)]
-            indices = [[] for _ in range(C.L)]
             rows = [[] for _ in range(C.L)]
+            cols = [[] for _ in range(C.L)]
 
             state_space = C.state_space
             input_space = C.input_space
@@ -159,6 +122,31 @@ class CacheTransitionProbabilities:
                 if is_collision(C, x[0], x[2], x[2 + C.M]): # not really needed, but nice
                     continue
 
+                # start = time.time()
+                y, v, hat_D, hat_H = x[0], x[1], list(x[2 : 2 + C.M]), list(x[2 + C.M :])
+                prob = 1.0
+                
+                # Update walls
+                if is_passing(C, y, hat_D[0], hat_H[0]):
+                    hat_D[0] = hat_D[1] - 1
+                    hat_H[0] = hat_H[1]
+                    for k in range(1, C.M - 1):
+                        hat_D[k] = hat_D[k + 1]
+                        hat_H[k] = hat_H[k + 1]
+                    hat_D[C.M-1] = 0
+                    hat_H[C.M-1] = C.S_h[0]
+                else:
+                    hat_D[0] = hat_D[0] - 1
+                    
+                # Check if new obstacle is spawned
+                s = (C.X - 1) - sum(hat_D)
+
+                # Update position
+                y_next = int(np.clip(y + v, 0, C.Y - 1))
+                # end = time.time()
+                # tot_time += end - start
+
+
                 can_spawn_wall = C.X - (sum(x[2 : 2 + C.M]) - 1) > C.D_min
                 for l, u in enumerate(input_space):
                     probs = {}
@@ -166,53 +154,66 @@ class CacheTransitionProbabilities:
                     W_flap = [0]
                     if u == C.U_strong:
                         W_flap = C.W_v
+                        prob *= 1.0 / len(W_flap)
                     for w_flap in W_flap:
                         # No new wall
                         # start = time.time()
-                        ns, prob, s = next_state(C, x, u, w_flap)
+                        v_next = int(np.clip(v + u + w_flap - C.g, -C.V_max, C.V_max))
+                        ns = (y_next, v_next, *hat_D, *hat_H)
                         # end = time.time()
                         # tot_time += end - start
                         p_s = spawn_probability(C, s)
 
                         # start = time.time()
-                        if ns is not None:
-                            j = self.state_to_index(ns, C)
-                            if j != -1:
-                                if j not in probs:
-                                    probs[j] = 0.0
-                                probs[j] += prob * (1 - p_s)
+                        j = self.state_to_index(ns, C)
+                        if i == 1 and j < 5 and j >= 0:
+                            print(j)
+                        
+                        if i == 1 and j == 0:
+                            print(x, ns, C.state_to_index(ns))
+
+                        if j != -1:
+                            if j not in probs:
+                                probs[j] = 0.0
+                            probs[j] += prob * (1 - p_s)
 
 
-                        if ns is not None and can_spawn_wall:
+                        if can_spawn_wall:
                             # New wall
-                            nsl = list(ns)
                             # spawn obstacle
                             k = C.M - 1
                             for ii in range(1, C.M - 1):
-                                if nsl[2 + ii] == 0:
+                                if hat_D[ii] == 0:
                                     k = ii
                                     break
-                            nsl[2 + k] = np.clip(s, C.D_min, C.X - 1)
+                            hat_D[k] = np.clip(s, C.D_min, C.X - 1)
                             # New wall
+                            prev_h = hat_H[k]
                             for w_h in W_h:
-                                nsl[2 + C.M + k] = w_h
+                                hat_H[k] = w_h
 
-                                ns = tuple(nsl)
+                                ns2 = (y_next, v_next, *hat_D, *hat_H)
 
-                                j = self.state_to_index(ns, C)
+                                # if i == 1 and j < 5 and j >= 0:
+                                #     print(j, 'a')
+                                j = self.state_to_index(ns2, C)
+                                # if i == 1 and j < 5 and j >= 0:
+                                #     print(j, 'b')
                                 if j != -1:
                                     if j not in probs:
                                         probs[j] = 0.0
                                     probs[j] += prob * p_s / len(C.S_h)
+                            hat_D[k] = 0
+                            hat_H[k] = prev_h
                         # end = time.time()
                         # tot_time2 += end - start
-                    for j, prob in probs.items():
+                    for j, pb in probs.items():
                         rows[l].append(i)
-                        indices[l].append(j)
-                        data[l].append(prob)
+                        cols[l].append(j)
+                        data[l].append(pb)
             sP = []
             for l in range(C.L):
-                sP_l_coo = scipy.sparse.coo_matrix((data[l], (rows[l], indices[l])), shape=(C.K, C.K))
+                sP_l_coo = scipy.sparse.coo_matrix((data[l], (rows[l], cols[l])), shape=(C.K, C.K))
                 sP.append(sP_l_coo.tocsr())
             
             self._sparse_transition_probs = sP
@@ -240,48 +241,75 @@ class CacheTransitionProbabilities:
                 if is_collision(C, x[0], x[2], x[2 + C.M]): # not really needed, but nice
                     continue
 
+                # start = time.time()
+                y, v, hat_D, hat_H = x[0], x[1], list(x[2 : 2 + C.M]), list(x[2 + C.M :])
+                prob = 1.0
+                
+                # Update walls
+                if is_passing(C, y, hat_D[0], hat_H[0]):
+                    hat_D[0] = hat_D[1] - 1
+                    hat_H[0] = hat_H[1]
+                    for k in range(1, C.M - 1):
+                        hat_D[k] = hat_D[k + 1]
+                        hat_H[k] = hat_H[k + 1]
+                    hat_D[C.M-1] = 0
+                    hat_H[C.M-1] = C.S_h[0]
+                else:
+                    hat_D[0] = hat_D[0] - 1
+                    
+                # Check if new obstacle is spawned
+                s = (C.X - 1) - sum(hat_D)
+
+                # Update position
+                y_next = int(np.clip(y + v, 0, C.Y - 1))
+                # end = time.time()
+                # tot_time += end - start
+
                 can_spawn_wall = C.X - (sum(x[2 : 2 + C.M]) - 1) > C.D_min
                 for l, u in enumerate(input_space):
                     js = set()
                     W_flap = [0]
                     if u == C.U_strong:
                         W_flap = C.W_v
+                        prob *= 1.0 / len(W_flap)
                     for w_flap in W_flap:
                         # No new wall
                         # start = time.time()
-                        ns, prob, s = next_state(C, x, u, w_flap)
+                        v_next = int(np.clip(v + u + w_flap - C.g, -C.V_max, C.V_max))
+                        ns = (y_next, v_next, *hat_D, *hat_H)
                         # end = time.time()
                         # tot_time += end - start
                         p_s = spawn_probability(C, s)
 
                         # start = time.time()
-                        if ns is not None:
-                            j = self.state_to_index(ns, C)
-                            if j != -1:
-                                js.add(j)
-                                P[i, j, l] += prob * (1 - p_s)
+                        j = self.state_to_index(ns, C)
+                        if j != -1:
+                            js.add(j)
+                            P[i, j, l] += prob * (1 - p_s)
 
 
-                        if ns is not None and can_spawn_wall:
+                        if can_spawn_wall:
                             # New wall
-                            nsl = list(ns)
                             # spawn obstacle
                             k = C.M - 1
                             for ii in range(1, C.M - 1):
-                                if nsl[2 + ii] == 0:
+                                if hat_D[ii] == 0:
                                     k = ii
                                     break
-                            nsl[2 + k] = np.clip(s, C.D_min, C.X - 1)
+                            hat_D[k] = np.clip(s, C.D_min, C.X - 1)
                             # New wall
+                            prev_h = hat_H[k]
                             for w_h in W_h:
-                                nsl[2 + C.M + k] = w_h
+                                hat_H[k] = w_h
 
-                                ns = tuple(nsl)
+                                ns = (y_next, v_next, *hat_D, *hat_H)
 
                                 j = self.state_to_index(ns, C)
                                 if j != -1:
                                     js.add(j)
                                     P[i, j, l] += prob * p_s / len(C.S_h)
+                            hat_D[k] = 0
+                            hat_H[k] = prev_h
                         # end = time.time()
                         # tot_time2 += end - start
                     for j in js:
