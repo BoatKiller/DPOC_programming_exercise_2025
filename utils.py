@@ -142,7 +142,7 @@ class CacheTransitionProbabilities:
                 s = (C.X - 1) - sum(hat_D)
 
                 # Update position
-                y_next = int(np.clip(y + v, 0, C.Y - 1))
+                y_next = min(C.Y - 1, max(y + v, 0))
                 # end = time.time()
                 # tot_time += end - start
 
@@ -158,7 +158,7 @@ class CacheTransitionProbabilities:
                     for w_flap in W_flap:
                         # No new wall
                         # start = time.time()
-                        v_next = int(np.clip(v + u + w_flap - C.g, -C.V_max, C.V_max))
+                        v_next = min(C.V_max, max(v + u + w_flap - C.g, -C.V_max))
                         ns = (y_next, v_next, *hat_D, *hat_H)
                         # end = time.time()
                         # tot_time += end - start
@@ -181,7 +181,7 @@ class CacheTransitionProbabilities:
                                 if hat_D[ii] == 0:
                                     k = ii
                                     break
-                            hat_D[k] = np.clip(s, C.D_min, C.X - 1)
+                            hat_D[k] = min(C.X - 1, max(s, C.D_min))
                             # New wall
                             prev_h = hat_H[k]
                             for w_h in W_h:
@@ -256,7 +256,7 @@ class CacheTransitionProbabilities:
                 s = (C.X - 1) - sum(hat_D)
 
                 # Update position
-                y_next = int(np.clip(y + v, 0, C.Y - 1))
+                y_next = min(C.Y - 1, max(y + v, 0))
                 # end = time.time()
                 # tot_time += end - start
 
@@ -270,7 +270,7 @@ class CacheTransitionProbabilities:
                     for w_flap in W_flap:
                         # No new wall
                         # start = time.time()
-                        v_next = int(np.clip(v + u + w_flap - C.g, -C.V_max, C.V_max))
+                        v_next = min(C.V_max, max(v + u + w_flap - C.g, -C.V_max))
                         ns = (y_next, v_next, *hat_D, *hat_H)
                         # end = time.time()
                         # tot_time += end - start
@@ -291,7 +291,7 @@ class CacheTransitionProbabilities:
                                 if hat_D[ii] == 0:
                                     k = ii
                                     break
-                            hat_D[k] = np.clip(s, C.D_min, C.X - 1)
+                            hat_D[k] = min(C.X - 1, max(s, C.D_min))
                             # New wall
                             prev_h = hat_H[k]
                             for w_h in W_h:
