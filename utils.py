@@ -166,11 +166,6 @@ class CacheTransitionProbabilities:
 
                         # start = time.time()
                         j = self.state_to_index(ns, C)
-                        if i == 1 and j < 5 and j >= 0:
-                            print(j)
-                        
-                        if i == 1 and j == 0:
-                            print(x, ns, C.state_to_index(ns))
 
                         if j != -1:
                             if j not in probs:

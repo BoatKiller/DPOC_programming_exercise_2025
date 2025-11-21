@@ -62,20 +62,20 @@ def run_test(test_dir, test_nr: int) -> None:
             
             overrides = {}
             # {'X': 8, 'Y': 8, 'V_max': 2, 'U_no_flap': 0, 'U_weak': 2, 'U_strong': 3, 'V_dev': 1, 'D_min': 4, 'G': 1, 'S_h': [0, 6], 'g': 1, 'lam_weak': 0.5, 'lam_strong': 0.7}
-            overrides['X'] = rng.randrange(0, 20)
-            overrides['Y'] = rng.randrange(0, 20)
+            overrides['X'] = rng.randrange(0, 30)
+            overrides['Y'] = rng.randrange(0, 30)
 
-            overrides['V_max'] = rng.randrange(0, 6)
+            overrides['V_max'] = rng.randrange(0, 10)
 
             overrides['U_no_flap'] = 0
-            overrides['U_weak'] = rng.randrange(1, 5)
-            overrides['U_strong'] = overrides['U_weak'] + rng.choice(range(0, 4))
-            overrides['V_dev'] = rng.randrange(0, min(4, overrides['U_strong']))
+            overrides['U_weak'] = rng.randrange(1, 8)
+            overrides['U_strong'] = overrides['U_weak'] + rng.choice(range(0, 8))
+            overrides['V_dev'] = rng.randrange(0, min(6, overrides['U_strong']))
 
             overrides['D_min'] = rng.randrange(1, overrides['X'])
-            overrides['G'] = 2 * rng.randrange(0, 4) + 1
-            overrides['S_h'] = rng.choices(range(0, overrides['Y']), k=rng.randrange(1, 5))
-            overrides['g'] = rng.randrange(1, 4)
+            overrides['G'] = 2 * rng.randrange(0, 6) + 1
+            overrides['S_h'] = rng.choices(range(0, overrides['Y']), k=rng.randrange(1, 7))
+            overrides['g'] = rng.randrange(1, 6)
 
             overrides['lam_strong'] = rng.random()
             overrides['lam_weak'] = overrides['lam_strong'] * rng.random()
@@ -84,7 +84,7 @@ def run_test(test_dir, test_nr: int) -> None:
 
             print("size:", get_K(C))
 
-            if C.K > 35_000 or C.K < 4_000:
+            if C.K > 35_000 or C.K < 2_000:
                 continue
 
             # Compute fresh
@@ -95,8 +95,8 @@ def run_test(test_dir, test_nr: int) -> None:
             start = time.time()
             J_opt, u_opt = solution(C)
             end = time.time()
-            if end - start < 1 and rng.random() > 0.25:
-                continue
+            # if end - start < 15 and rng.random() > 0.25:
+            #     continue
             print(f"Test {test_nr}:", end - start, "s", overrides)
             correct = True
         except KeyboardInterrupt:
@@ -114,7 +114,7 @@ def run_test(test_dir, test_nr: int) -> None:
 def main(test_dir) -> None:
     os.makedirs(test_dir, exist_ok=True)
 
-    n_tests = 4
+    n_tests = 10
 
     prev_n_tests = 0
     while os.path.exists(f"{test_dir}/test{prev_n_tests}.pkl"):
