@@ -112,60 +112,74 @@ class CacheTransitionProbabilities:
             state_space = C.state_space
             input_space = C.input_space
             W_h = C.S_h
+            C_K = C.K
+            C_M = C.M
+            C_X = C.X
+            C_Y = C.Y
+            CW_v = C.W_v
+            CU_strong = C.U_strong
+            CV_max = C.V_max
+            CD_min = C.D_min
+            C_g = C.g
+            sti = self.state_to_index
 
             # tot_time = 0
             # tot_time2 = 0
 
-            for i in range(C.K):
+            for i in range(C_K):
                 x = state_space[i]
 
-                if is_collision(C, x[0], x[2], x[2 + C.M]): # not really needed, but nice
+                if is_collision(C, x[0], x[2], x[2 + C_M]): # not really needed, but nice
                     continue
 
                 # start = time.time()
-                y, v, hat_D, hat_H = x[0], x[1], list(x[2 : 2 + C.M]), list(x[2 + C.M :])
+                y, v, hat_D, hat_H = x[0], x[1], list(x[2 : 2 + C_M]), list(x[2 + C_M :])
                 prob = 1.0
+
                 
                 # Update walls
                 if is_passing(C, y, hat_D[0], hat_H[0]):
                     hat_D[0] = hat_D[1] - 1
                     hat_H[0] = hat_H[1]
-                    for k in range(1, C.M - 1):
+                    for k in range(1, C_M - 1):
                         hat_D[k] = hat_D[k + 1]
                         hat_H[k] = hat_H[k + 1]
-                    hat_D[C.M-1] = 0
-                    hat_H[C.M-1] = C.S_h[0]
+                    hat_D[C_M-1] = 0
+                    hat_H[C_M-1] = W_h[0]
                 else:
                     hat_D[0] = hat_D[0] - 1
                     
+                sum_hat_D = sum(hat_D)
+
                 # Check if new obstacle is spawned
-                s = (C.X - 1) - sum(hat_D)
+                s_p1_m_CD_min = C_X - sum_hat_D - CD_min
 
                 # Update position
-                y_next = min(C.Y - 1, max(y + v, 0))
+                y_next = min(C_Y - 1, max(y + v, 0))
                 # end = time.time()
                 # tot_time += end - start
 
 
-                can_spawn_wall = C.X - (sum(x[2 : 2 + C.M]) - 1) > C.D_min
+                can_spawn_wall = s_p1_m_CD_min > 0
                 for l, u in enumerate(input_space):
                     probs = {}
 
                     W_flap = [0]
-                    if u == C.U_strong:
-                        W_flap = C.W_v
+                    if u == CU_strong:
+                        W_flap = CW_v
                         prob *= 1.0 / len(W_flap)
                     for w_flap in W_flap:
                         # No new wall
                         # start = time.time()
-                        v_next = min(C.V_max, max(v + u + w_flap - C.g, -C.V_max))
+                        v_next = min(CV_max, max(v + u + w_flap - C_g, -CV_max))
                         ns = (y_next, v_next, *hat_D, *hat_H)
                         # end = time.time()
                         # tot_time += end - start
-                        p_s = spawn_probability(C, s)
+                        # spawn_probability
+                        p_s = max(min(s_p1_m_CD_min / (C_X - CD_min), 1.0), 0.0)
 
                         # start = time.time()
-                        j = self.state_to_index(ns, C)
+                        j = sti(ns, C)
 
                         if j != -1:
                             if j not in probs:
@@ -176,12 +190,12 @@ class CacheTransitionProbabilities:
                         if can_spawn_wall:
                             # New wall
                             # spawn obstacle
-                            k = C.M - 1
-                            for ii in range(1, C.M - 1):
+                            k = C_M - 1
+                            for ii in range(1, C_M - 1):
                                 if hat_D[ii] == 0:
                                     k = ii
                                     break
-                            hat_D[k] = min(C.X - 1, max(s, C.D_min))
+                            hat_D[k] = min(C_X - 1, CD_min + max(s_p1_m_CD_min - 1, 0))
                             # New wall
                             prev_h = hat_H[k]
                             for w_h in W_h:
@@ -189,15 +203,11 @@ class CacheTransitionProbabilities:
 
                                 ns2 = (y_next, v_next, *hat_D, *hat_H)
 
-                                # if i == 1 and j < 5 and j >= 0:
-                                #     print(j, 'a')
-                                j = self.state_to_index(ns2, C)
-                                # if i == 1 and j < 5 and j >= 0:
-                                #     print(j, 'b')
+                                j = sti(ns2, C)
                                 if j != -1:
                                     if j not in probs:
                                         probs[j] = 0.0
-                                    probs[j] += prob * p_s / len(C.S_h)
+                                    probs[j] += prob * p_s / len(W_h)
                             hat_D[k] = 0
                             hat_H[k] = prev_h
                         # end = time.time()
@@ -208,7 +218,7 @@ class CacheTransitionProbabilities:
                         data[l].append(pb)
             sP = []
             for l in range(C.L):
-                sP_l_coo = scipy.sparse.coo_matrix((data[l], (rows[l], cols[l])), shape=(C.K, C.K))
+                sP_l_coo = scipy.sparse.coo_matrix((data[l], (rows[l], cols[l])), shape=(C_K, C_K))
                 sP.append(sP_l_coo.tocsr())
             
             self._sparse_transition_probs = sP
@@ -225,59 +235,73 @@ class CacheTransitionProbabilities:
             state_space = C.state_space
             input_space = C.input_space
             W_h = C.S_h
+            C_K = C.K
+            C_L = C.L
+            C_M = C.M
+            C_X = C.X
+            C_Y = C.Y
+            CW_v = C.W_v
+            CU_strong = C.U_strong
+            CV_max = C.V_max
+            CD_min = C.D_min
+            C_g = C.g
+            sti = self.state_to_index
             # tot_time = 0
             # tot_time2 = 0
 
-            for i in range(C.K):
-                for l in range(C.L):
+            for i in range(C_K):
+                for l in range(C_L):
                     indptr[l, i] = indLen[l]
                 x = state_space[i]
 
-                if is_collision(C, x[0], x[2], x[2 + C.M]): # not really needed, but nice
+                if is_collision(C, x[0], x[2], x[2 + C_M]): # not really needed, but nice
                     continue
 
                 # start = time.time()
-                y, v, hat_D, hat_H = x[0], x[1], list(x[2 : 2 + C.M]), list(x[2 + C.M :])
+                y, v, hat_D, hat_H = x[0], x[1], list(x[2 : 2 + C_M]), list(x[2 + C_M :])
                 prob = 1.0
+
                 
                 # Update walls
                 if is_passing(C, y, hat_D[0], hat_H[0]):
                     hat_D[0] = hat_D[1] - 1
                     hat_H[0] = hat_H[1]
-                    for k in range(1, C.M - 1):
+                    for k in range(1, C_M - 1):
                         hat_D[k] = hat_D[k + 1]
                         hat_H[k] = hat_H[k + 1]
-                    hat_D[C.M-1] = 0
-                    hat_H[C.M-1] = C.S_h[0]
+                    hat_D[C_M-1] = 0
+                    hat_H[C_M-1] = W_h[0]
                 else:
                     hat_D[0] = hat_D[0] - 1
                     
+                sum_hat_D = sum(hat_D)
                 # Check if new obstacle is spawned
-                s = (C.X - 1) - sum(hat_D)
+                s_p1_m_CD_min = C_X - sum_hat_D - CD_min
 
                 # Update position
-                y_next = min(C.Y - 1, max(y + v, 0))
+                y_next = min(C_Y - 1, max(y + v, 0))
                 # end = time.time()
                 # tot_time += end - start
 
-                can_spawn_wall = C.X - (sum(x[2 : 2 + C.M]) - 1) > C.D_min
+                can_spawn_wall = s_p1_m_CD_min > 0
                 for l, u in enumerate(input_space):
                     js = set()
                     W_flap = [0]
-                    if u == C.U_strong:
-                        W_flap = C.W_v
+                    if u == CU_strong:
+                        W_flap = CW_v
                         prob *= 1.0 / len(W_flap)
                     for w_flap in W_flap:
                         # No new wall
                         # start = time.time()
-                        v_next = min(C.V_max, max(v + u + w_flap - C.g, -C.V_max))
+                        v_next = min(CV_max, max(v + u + w_flap - C_g, -CV_max))
                         ns = (y_next, v_next, *hat_D, *hat_H)
                         # end = time.time()
                         # tot_time += end - start
-                        p_s = spawn_probability(C, s)
+                        # spawn probability
+                        p_s = max(min(s_p1_m_CD_min / (C_X - CD_min), 1.0), 0.0)
 
                         # start = time.time()
-                        j = self.state_to_index(ns, C)
+                        j = sti(ns, C)
                         if j != -1:
                             js.add(j)
                             P[i, j, l] += prob * (1 - p_s)
@@ -286,12 +310,12 @@ class CacheTransitionProbabilities:
                         if can_spawn_wall:
                             # New wall
                             # spawn obstacle
-                            k = C.M - 1
-                            for ii in range(1, C.M - 1):
+                            k = C_M - 1
+                            for ii in range(1, C_M - 1):
                                 if hat_D[ii] == 0:
                                     k = ii
                                     break
-                            hat_D[k] = min(C.X - 1, max(s, C.D_min))
+                            hat_D[k] = min(C_X - 1, CD_min + max(s_p1_m_CD_min - 1, 0))
                             # New wall
                             prev_h = hat_H[k]
                             for w_h in W_h:
@@ -299,10 +323,10 @@ class CacheTransitionProbabilities:
 
                                 ns = (y_next, v_next, *hat_D, *hat_H)
 
-                                j = self.state_to_index(ns, C)
+                                j = sti(ns, C)
                                 if j != -1:
                                     js.add(j)
-                                    P[i, j, l] += prob * p_s / len(C.S_h)
+                                    P[i, j, l] += prob * p_s / len(W_h)
                             hat_D[k] = 0
                             hat_H[k] = prev_h
                         # end = time.time()
@@ -312,9 +336,9 @@ class CacheTransitionProbabilities:
                         data[l].append(P[i, j, l])
                         indLen[l] += 1
             sP = []
-            for l in range(C.L):
-                indptr[l, C.K] = indLen[l]
-                sP.append(scipy.sparse.csr_matrix((data[l], indices[l], indptr[l]), shape=(C.K, C.K)))
+            for l in range(C_L):
+                indptr[l, C_K] = indLen[l]
+                sP.append(scipy.sparse.csr_matrix((data[l], indices[l], indptr[l]), shape=(C_K, C_K)))
             
             self._transition_probs = P
             self._sparse_transition_probs = sP
