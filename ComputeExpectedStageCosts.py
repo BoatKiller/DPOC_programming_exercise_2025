@@ -30,18 +30,16 @@ def compute_expected_stage_cost(C: Const) -> np.array:
             - L is the size of the input space; and
             - Q[i,l] corresponds to the expected stage cost incurred when using input l at state i.
     """
-    Q = np.ones((C.K, C.L)) * np.inf
+    Q = np.empty((C.K, C.L), dtype=float)
 
-    # TODO fill the expected stage cost Q here
-    for i in range(C.K):
-        for l, u in enumerate(C.input_space):
-            if u == C.U_no_flap:
-                Q[i, l] = -1
-            elif u == C.U_weak:
-                Q[i, l] = C.lam_weak - 1
-            elif u == C.U_strong:
-                Q[i, l] = C.lam_strong - 1
-            else:
-                raise KeyError(f"[ERROR] input {u} doesn't have a defined cost.")
+    for l, u in enumerate(C.input_space):
+        if u == C.U_no_flap:
+            Q[:, l] = -1
+        elif u == C.U_weak:
+            Q[:, l] = C.lam_weak - 1
+        elif u == C.U_strong:
+            Q[:, l] = C.lam_strong - 1
+        else:
+            raise KeyError(f"[ERROR] input {u} doesn't have a defined cost.")
 
     return Q
