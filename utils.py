@@ -102,7 +102,7 @@ class CacheTransitionProbabilities:
             index: dict[Tuple[int, ...], int] = {s: idx for idx, s in enumerate(state_space)}
             self._state_indexing = index
 
-
+        si_get = self._state_indexing.get
 
         if caller == 'sparse':
             # Sparse caching
@@ -186,7 +186,7 @@ class CacheTransitionProbabilities:
                         # tot_time += end - start
 
                         # start = time.time()
-                        j = self._state_indexing.get(ns, -1)
+                        j = si_get(ns, -1)
 
                         if j != -1:
                             if j not in probs:
@@ -204,7 +204,7 @@ class CacheTransitionProbabilities:
 
                                 ns2 = (y_next, v_next, *hat_D, *hat_H)
 
-                                j = self._state_indexing.get(ns2, -1)
+                                j = si_get(ns2, -1)
                                 if j != -1:
                                     if j not in probs:
                                         probs[j] = 0.0
@@ -308,7 +308,7 @@ class CacheTransitionProbabilities:
                         # tot_time += end - start
 
                         # start = time.time()
-                        j = self._state_indexing.get(ns, -1)
+                        j = si_get(ns, -1)
 
                         if j != -1:
                             if j not in probs:
@@ -326,7 +326,7 @@ class CacheTransitionProbabilities:
 
                                 ns2 = (y_next, v_next, *hat_D, *hat_H)
 
-                                j = self._state_indexing.get(ns2, -1)
+                                j = si_get(ns2, -1)
                                 if j != -1:
                                     if j not in probs:
                                         probs[j] = 0.0
