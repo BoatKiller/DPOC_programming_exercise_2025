@@ -111,6 +111,10 @@ class CacheTransitionProbabilities:
             rows = [[] for _ in range(C_L)]
             cols = [[] for _ in range(C_L)]
 
+            data_extend = [data[l].extend for l in range(C_L)]
+            rows_extend = [rows[l].extend for l in range(C_L)]
+            cols_extend = [cols[l].extend for l in range(C_L)]
+
             # tot_time = 0
             # tot_time2 = 0
 
@@ -209,10 +213,10 @@ class CacheTransitionProbabilities:
                             hat_H[k] = prev_h
                         # end = time.time()
                         # tot_time2 += end - start
-                    for j, pb in probs.items():
-                        rows[l].append(i)
-                        cols[l].append(j)
-                        data[l].append(pb)
+                    rows_extend[l]([i] * len(probs))
+                    cols_extend[l](probs.keys())
+                    data_extend[l](probs.values())
+
             sP = []
             for l in range(C_L):
                 sP_l_coo = scipy.sparse.coo_matrix((data[l], (rows[l], cols[l])), shape=(C_K, C_K))
@@ -225,10 +229,13 @@ class CacheTransitionProbabilities:
             # Normal caching
             P = np.zeros((C_K, C_K, C_L))
             
-            indptr = np.zeros((C_L, C_K + 1))
-            indices = [[] for _ in range(C_L)]
-            indLen = [0] * C_L
             data = [[] for _ in range(C_L)]
+            rows = [[] for _ in range(C_L)]
+            cols = [[] for _ in range(C_L)]
+
+            data_extend = [data[l].extend for l in range(C_L)]
+            rows_extend = [rows[l].extend for l in range(C_L)]
+            cols_extend = [cols[l].extend for l in range(C_L)]
 
             # tot_time = 0
             # tot_time2 = 0
@@ -236,9 +243,6 @@ class CacheTransitionProbabilities:
             half = (C_G - 1) // 2
 
             for i, x in enumerate(state_space):
-                for l in range(C_L):
-                    indptr[l, i] = indLen[l]
-
                 if x[2] == 0 and not (iig := abs(x[0] - x[2 + C_M]) <= half):
                     continue
                 else:
@@ -261,6 +265,7 @@ class CacheTransitionProbabilities:
                     hat_D[0] = hat_D[0] - 1
                     
                 sum_hat_D = sum(hat_D)
+
                 # Check if new obstacle is spawned
                 s_p1_m_CD_min = C_X - sum_hat_D - CD_min
 
@@ -268,6 +273,7 @@ class CacheTransitionProbabilities:
                 y_next = min(C_Y - 1, max(y + v, 0))
                 # end = time.time()
                 # tot_time += end - start
+
 
                 can_spawn_wall = s_p1_m_CD_min > 0
                 if can_spawn_wall:
@@ -282,14 +288,15 @@ class CacheTransitionProbabilities:
                 wall_dist = min(C_X - 1, CD_min + max(s_p1_m_CD_min - 1, 0))
 
                 for l, u in enumerate(input_space):
-                    js = set()
+                    probs = {}
                     prob = 1.0
+
                     W_flap = [0]
                     if u == CU_strong:
                         W_flap = CW_v
                         prob = 1.0 / len(W_flap)
 
-                    # spawn probability
+                    # spawn_probability
                     wall_prob = prob * wall_p_s
 
                     for w_flap in W_flap:
@@ -302,9 +309,11 @@ class CacheTransitionProbabilities:
 
                         # start = time.time()
                         j = self._state_indexing.get(ns, -1)
+
                         if j != -1:
-                            js.add(j)
-                            P[i, j, l] += prob * (1 - p_s)
+                            if j not in probs:
+                                probs[j] = 0.0
+                            probs[j] += prob * (1 - p_s)
 
 
                         if can_spawn_wall:
@@ -319,21 +328,24 @@ class CacheTransitionProbabilities:
 
                                 j = self._state_indexing.get(ns2, -1)
                                 if j != -1:
-                                    js.add(j)
-                                    P[i, j, l] += wall_prob
+                                    if j not in probs:
+                                        probs[j] = 0.0
+                                    probs[j] += wall_prob
                             hat_D[k] = 0
                             hat_H[k] = prev_h
                         # end = time.time()
                         # tot_time2 += end - start
-                    for j in js:
-                        indices[l].append(j)
-                        data[l].append(P[i, j, l])
-                        indLen[l] += 1
+                    rows_extend[l]([i] * len(probs))
+                    cols_extend[l](probs.keys())
+                    data_extend[l](probs.values())
+                    for j, pb in probs.items():
+                        P[i, j, l] = pb
+
             sP = []
             for l in range(C_L):
-                indptr[l, C_K] = indLen[l]
-                sP.append(scipy.sparse.csr_matrix((data[l], indices[l], indptr[l]), shape=(C_K, C_K)))
-            
+                sP_l_coo = scipy.sparse.coo_matrix((data[l], (rows[l], cols[l])), shape=(C_K, C_K))
+                sP.append(sP_l_coo.tocsr())
+
             self._transition_probs = P
             self._sparse_transition_probs = sP
             self._cached_C = C
