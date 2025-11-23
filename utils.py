@@ -20,8 +20,6 @@ Institute for Dynamic Systems and Control
 from Const import Const
 from typing import Tuple
 import scipy.sparse
-from line_profiler import profile
-# import time
 
 def spawn_probability(C: Const, s: int) -> float:
     """Distance-dependent spawn probability p_spawn(s).
@@ -79,7 +77,6 @@ def is_collision(C: Const, y: int, d1: int, h1: int) -> bool:
 
 class CacheTransitionProbabilities:
 
-    @profile
     def _computeCaches(self, C: Const, caller: str):
         state_space = C.state_space
         input_space = C.input_space
@@ -115,8 +112,6 @@ class CacheTransitionProbabilities:
             rows_extend = [rows[l].extend for l in range(C_L)]
             cols_extend = [cols[l].extend for l in range(C_L)]
 
-            # tot_time = 0
-            # tot_time2 = 0
 
             half = (C_G - 1) // 2
 
@@ -126,7 +121,6 @@ class CacheTransitionProbabilities:
                 else:
                     iig = True # to save time
 
-                # start = time.time()
                 y, v, hat_D, hat_H = x[0], x[1], list(x[2 : 2 + C_M]), list(x[2 + C_M :])
 
                 
@@ -149,8 +143,6 @@ class CacheTransitionProbabilities:
 
                 # Update position
                 y_next = min(C_Y - 1, max(y + v, 0))
-                # end = time.time()
-                # tot_time += end - start
 
 
                 can_spawn_wall = s_p1_m_CD_min > 0
@@ -179,19 +171,13 @@ class CacheTransitionProbabilities:
 
                     for w_flap in W_flap:
                         # No new wall
-                        # start = time.time()
                         v_next = min(CV_max, max(v + u + w_flap - C_g, -CV_max))
                         ns = (y_next, v_next, *hat_D, *hat_H)
-                        # end = time.time()
-                        # tot_time += end - start
 
-                        # start = time.time()
                         j = si_get(ns, -1)
 
                         if j != -1:
-                            if j not in probs:
-                                probs[j] = 0.0
-                            probs[j] += prob * (1 - p_s)
+                            probs[j] = probs.get(j, 0) + prob * (1 - p_s)
 
 
                         if can_spawn_wall:
@@ -206,13 +192,10 @@ class CacheTransitionProbabilities:
 
                                 j = si_get(ns2, -1)
                                 if j != -1:
-                                    if j not in probs:
-                                        probs[j] = 0.0
-                                    probs[j] += wall_prob
+                                    probs[j] = probs.get(j, 0) + wall_prob
                             hat_D[k] = 0
                             hat_H[k] = prev_h
-                        # end = time.time()
-                        # tot_time2 += end - start
+
                     rows_extend[l]([i] * len(probs))
                     cols_extend[l](probs.keys())
                     data_extend[l](probs.values())
@@ -237,8 +220,6 @@ class CacheTransitionProbabilities:
             rows_extend = [rows[l].extend for l in range(C_L)]
             cols_extend = [cols[l].extend for l in range(C_L)]
 
-            # tot_time = 0
-            # tot_time2 = 0
 
             half = (C_G - 1) // 2
 
@@ -248,7 +229,6 @@ class CacheTransitionProbabilities:
                 else:
                     iig = True # to save time
 
-                # start = time.time()
                 y, v, hat_D, hat_H = x[0], x[1], list(x[2 : 2 + C_M]), list(x[2 + C_M :])
 
                 
@@ -271,8 +251,6 @@ class CacheTransitionProbabilities:
 
                 # Update position
                 y_next = min(C_Y - 1, max(y + v, 0))
-                # end = time.time()
-                # tot_time += end - start
 
 
                 can_spawn_wall = s_p1_m_CD_min > 0
@@ -301,19 +279,13 @@ class CacheTransitionProbabilities:
 
                     for w_flap in W_flap:
                         # No new wall
-                        # start = time.time()
                         v_next = min(CV_max, max(v + u + w_flap - C_g, -CV_max))
                         ns = (y_next, v_next, *hat_D, *hat_H)
-                        # end = time.time()
-                        # tot_time += end - start
 
-                        # start = time.time()
                         j = si_get(ns, -1)
 
                         if j != -1:
-                            if j not in probs:
-                                probs[j] = 0.0
-                            probs[j] += prob * (1 - p_s)
+                            probs[j] = probs.get(j, 0) + prob * (1 - p_s)
 
 
                         if can_spawn_wall:
@@ -328,13 +300,10 @@ class CacheTransitionProbabilities:
 
                                 j = si_get(ns2, -1)
                                 if j != -1:
-                                    if j not in probs:
-                                        probs[j] = 0.0
-                                    probs[j] += wall_prob
+                                    probs[j] = probs.get(j, 0) + wall_prob
                             hat_D[k] = 0
                             hat_H[k] = prev_h
-                        # end = time.time()
-                        # tot_time2 += end - start
+
                     rows_extend[l]([i] * len(probs))
                     cols_extend[l](probs.keys())
                     data_extend[l](probs.values())
@@ -350,7 +319,6 @@ class CacheTransitionProbabilities:
             self._sparse_transition_probs = sP
             self._cached_C = C
 
-        # print("tot time: ", tot_time, tot_time2)
 
     def sparseTransitionProbabilities(self, C: Const):
         if not hasattr(self, '_sparse_transition_probs') or C != self._cached_C:
