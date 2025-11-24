@@ -145,6 +145,17 @@ class CacheTransitionProbabilities:
         C_g = C.g
         C_G = C.G
 
+        s_p1_m_CD_min_array = [0] * C_X
+        p_s_array = [0] * C_X
+        wall_p_s_array = [0] * C_X
+        wall_dist_array = [0] * C_X
+
+        for sum_D in range(C_X):
+            s_p1_m_CD_min_array[sum_D] = C_X - sum_D - CD_min
+            p_s_array[sum_D] = max(min(s_p1_m_CD_min_array[sum_D] / (C_X - CD_min), 1.0), 0.0)
+            wall_p_s_array[sum_D] = p_s_array[sum_D] / len(W_h)
+            wall_dist_array[sum_D] = min(C_X - 1, CD_min + max(s_p1_m_CD_min_array[sum_D] - 1, 0))
+
 
         if not hasattr(self, '_state_indexing'):
             # Caching
@@ -191,7 +202,7 @@ class CacheTransitionProbabilities:
                 sum_hat_D = sum(hat_D)
 
                 # Check if new obstacle is spawned
-                s_p1_m_CD_min = C_X - sum_hat_D - CD_min
+                s_p1_m_CD_min = s_p1_m_CD_min_array[sum_hat_D]
 
                 # Update position
                 y_next = min(C_Y - 1, max(y + v, 0))
@@ -205,12 +216,13 @@ class CacheTransitionProbabilities:
                             k = ii
                             break
                     prev_h = hat_H[k]
-                p_s = max(min(s_p1_m_CD_min / (C_X - CD_min), 1.0), 0.0)
-                wall_p_s = p_s / len(W_h)
-                wall_dist = min(C_X - 1, CD_min + max(s_p1_m_CD_min - 1, 0))
+                p_s = p_s_array[sum_hat_D]
+                wall_p_s = wall_p_s_array[sum_hat_D]
+                wall_dist = wall_dist_array[sum_hat_D]
 
                 for l, u in enumerate(input_space):
                     probs = {}
+                    prob_get = probs.get
                     prob = 1.0
 
                     W_flap = [0]
@@ -228,8 +240,8 @@ class CacheTransitionProbabilities:
 
                         j = si_get(ns, -1)
 
-                        if j != -1:
-                            probs[j] = probs.get(j, 0) + prob * (1 - p_s)
+                        # if j != -1:
+                        probs[j] = prob_get(j, 0) + prob * (1 - p_s)
 
 
                         if can_spawn_wall:
@@ -243,11 +255,12 @@ class CacheTransitionProbabilities:
                                 ns2 = (y_next, v_next, *hat_D, *hat_H)
 
                                 j = si_get(ns2, -1)
-                                if j != -1:
-                                    probs[j] = probs.get(j, 0) + wall_prob
+                                # if j != -1:
+                                probs[j] = prob_get(j, 0) + wall_prob
                             hat_D[k] = 0
                             hat_H[k] = prev_h
-
+                    if -1 in probs.keys():
+                        del probs[-1]
                     rows_extend[l]([i] * len(probs))
                     cols_extend[l](probs.keys())
                     data_extend[l](probs.values())
@@ -299,7 +312,7 @@ class CacheTransitionProbabilities:
                 sum_hat_D = sum(hat_D)
 
                 # Check if new obstacle is spawned
-                s_p1_m_CD_min = C_X - sum_hat_D - CD_min
+                s_p1_m_CD_min = s_p1_m_CD_min_array[sum_hat_D]
 
                 # Update position
                 y_next = min(C_Y - 1, max(y + v, 0))
@@ -313,12 +326,13 @@ class CacheTransitionProbabilities:
                             k = ii
                             break
                     prev_h = hat_H[k]
-                p_s = max(min(s_p1_m_CD_min / (C_X - CD_min), 1.0), 0.0)
-                wall_p_s = p_s / len(W_h)
-                wall_dist = min(C_X - 1, CD_min + max(s_p1_m_CD_min - 1, 0))
+                p_s = p_s_array[sum_hat_D]
+                wall_p_s = wall_p_s_array[sum_hat_D]
+                wall_dist = wall_dist_array[sum_hat_D]
 
                 for l, u in enumerate(input_space):
                     probs = {}
+                    prob_get = probs.get
                     prob = 1.0
 
                     W_flap = [0]
@@ -336,8 +350,8 @@ class CacheTransitionProbabilities:
 
                         j = si_get(ns, -1)
 
-                        if j != -1:
-                            probs[j] = probs.get(j, 0) + prob * (1 - p_s)
+                        # if j != -1:
+                        probs[j] = prob_get(j, 0) + prob * (1 - p_s)
 
 
                         if can_spawn_wall:
@@ -351,11 +365,13 @@ class CacheTransitionProbabilities:
                                 ns2 = (y_next, v_next, *hat_D, *hat_H)
 
                                 j = si_get(ns2, -1)
-                                if j != -1:
-                                    probs[j] = probs.get(j, 0) + wall_prob
+                                # if j != -1:
+                                probs[j] = prob_get(j, 0) + wall_prob
                             hat_D[k] = 0
                             hat_H[k] = prev_h
 
+                    if -1 in probs.keys():
+                        del probs[-1]
                     rows_extend[l]([i] * len(probs))
                     cols_extend[l](probs.keys())
                     data_extend[l](probs.values())
