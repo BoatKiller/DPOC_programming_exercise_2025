@@ -18,7 +18,8 @@ Institute for Dynamic Systems and Control
 """
 
 from Const import Const
-from typing import Tuple
+from itertools import product
+from typing import List, Tuple
 import scipy.sparse
 
 def spawn_probability(C: Const, s: int) -> float:
@@ -77,11 +78,62 @@ def is_collision(C: Const, y: int, d1: int, h1: int) -> bool:
 
 class CacheTransitionProbabilities:
 
+    def state_space_on_steroid(self, C: Const) -> List[Tuple[int, ...]]:
+        """Returns the full state space as a list of tuples.
+        
+        Returns:
+            List[Tuple[int, ...]]: list of admissible states
+        """
+        if not hasattr(self, '_state_space'):
+            # Caching
+            iterables = (
+                [C.S_y, C.S_v, C.S_d1]
+                + [C.S_d] * (C.M - 1)
+                + [C.S_h] * C.M
+            )
+            C_M = C.M
+            C_X = C.X
+            C_S_h_0 = C.S_h[0]
+            self._state_space = [
+                tuple(x) for x in product(*iterables) if self.is_probably_valid_state(x, C_M, C_X, C_S_h_0)
+            ]
+        return self._state_space
+    
+    def K(self, C: Const):
+        return len(self.state_space_on_steroid(C))
+
+    def is_probably_valid_state(self, x, C_M, C_X, C_S_h_0):
+        """Checks if state s is valid for our statespace
+           with only the subset of the tests that are needed 
+           given the input of state_space_on_steroid().
+        
+        Args:
+            x: state tuple (y, v, d1, d2, ..., dM, h1, h2, ..., hM)
+ 
+        Returns:
+            bool: True if state is valid, False otherwise
+        """
+
+        # TODO: not clear which order is better (maybe this one)
+        if sum(D:=x[2 : 2 + C_M]) > C_X - 1 or (x[3] == 0 and x[2] <= 0):
+            return False
+        
+        # once a zero appears in d2, ..., dM, all later entries must be zero
+        zero_seen = False
+        for d, h in zip(D[1:], x[3 + C_M :]):
+            if d == 0:
+                if h != C_S_h_0:
+                    return False
+                zero_seen = True
+            elif zero_seen:
+                return False
+        return True
+
     def _computeCaches(self, C: Const, caller: str):
-        state_space = C.state_space
+        state_space = self.state_space_on_steroid(C)
         input_space = C.input_space
         W_h = C.S_h
-        C_K = C.K
+        C_K = len(state_space) # NOT using C.K as it calls C.state_space, which I don't want to use
         C_L = C.L
         C_M = C.M
         C_X = C.X
@@ -324,6 +376,8 @@ class CacheTransitionProbabilities:
         if not hasattr(self, '_sparse_transition_probs') or C != self._cached_C:
             if hasattr(self, '_state_indexing'):
                 del self._state_indexing
+            if hasattr(self, '_state_space'):
+                del self._state_space
             self._computeCaches(C, caller='sparse')
         return self._sparse_transition_probs
 
@@ -332,6 +386,8 @@ class CacheTransitionProbabilities:
         if not hasattr(self, '_transition_probs') or C != self._cached_C:
             if hasattr(self, '_state_indexing'):
                 del self._state_indexing
+            if hasattr(self, '_state_space'):
+                del self._state_space
             self._computeCaches(C, caller='normal')
         return self._transition_probs
     

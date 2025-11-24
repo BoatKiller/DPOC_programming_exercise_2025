@@ -17,6 +17,7 @@ Institute for Dynamic Systems and Control
 
 import numpy as np
 from Const import Const
+from utils import cachedTransProbs
 
 def compute_expected_stage_cost(C: Const) -> np.array:
     """Computes the expected stage cost for the given problem.
@@ -30,7 +31,7 @@ def compute_expected_stage_cost(C: Const) -> np.array:
             - L is the size of the input space; and
             - Q[i,l] corresponds to the expected stage cost incurred when using input l at state i.
     """
-    Q = np.empty((C.K, C.L), dtype=float)
+    Q = np.empty((cachedTransProbs.K(C), C.L), dtype=float) # NOT using C.K as it calls C.state_space, which I don't want to use
 
     for l, u in enumerate(C.input_space):
         if u == C.U_no_flap:

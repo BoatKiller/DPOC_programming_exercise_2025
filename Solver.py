@@ -18,12 +18,9 @@ Institute for Dynamic Systems and Control
 
 import numpy as np
 from Const import Const
-from ComputeTransitionProbabilities import compute_transition_probabilities
 from ComputeExpectedStageCosts import compute_expected_stage_cost
 from utils import cachedTransProbs
-import time
 from scipy.optimize import linprog
-from scipy import linalg
 import scipy.sparse
 
 def solution(C: Const) -> tuple[np.array, np.array]:
@@ -45,13 +42,12 @@ def solution(C: Const) -> tuple[np.array, np.array]:
         np.array: The optimal control policy for the stochastic SPP, 
             of shape (C.K,), where each entry is in {0,...,C.L-1}.
     """
-    start = time.time()
-    real_start = start
+    C_K = cachedTransProbs.K(C) # NOT using C.K as it calls C.state_space, which I don't want to use
 
-    J_opt = np.zeros(C.K)
-    u_opt = np.zeros(C.K)
-    l_opt = np.zeros(C.K, dtype=int)
-    # l_opt_r = np.arange(C.K) * 3
+    J_opt = np.zeros(C_K)
+    u_opt = np.zeros(C_K)
+    l_opt = np.zeros(C_K, dtype=int)
+    # l_opt_r = np.arange(C_K) * 3
     
     # RTOL = 0
     # ATOL = 1e-8
@@ -65,24 +61,19 @@ def solution(C: Const) -> tuple[np.array, np.array]:
     Q = compute_expected_stage_cost(C)
 
     # Linear Programming
-    # V0 = np.zeros(C.K)
-    # Vn = np.zeros(C.K)
+    # V0 = np.zeros(C_K)
+    # Vn = np.zeros(C_K)
 
     # numIter = 0
 
 
-    start1 = time.time()
-    c = np.ones(C.K) * -1
+    c = np.ones(C_K) * -1
     b = Q.T.ravel()
-    bnd = [(None, 0)] * C.K
-    identity_csr = scipy.sparse.eye(C.K, format='csr')
+    bnd = [(None, 0)] * C_K
+    identity_csr = scipy.sparse.eye(C_K, format='csr')
 
     A_blocks = [identity_csr - sP[l] for l in range(C.L)]
     A = scipy.sparse.vstack(A_blocks, format='csr') 
-
-    end1 = time.time()
-    print(end1 - start1)
-    start1 = end1
 
     res = linprog(c, A_ub=A, b_ub=b, bounds=bnd, method='highs-ds', options={'simplex_dual_edge_weight_strategy':'dantzig'}) # ds clearly better than ipm for this problem
     if not res.success:
@@ -90,34 +81,26 @@ def solution(C: Const) -> tuple[np.array, np.array]:
 
     J_opt = res.x
 
-    end1 = time.time()
-    print(end1 - start1)
 
-
-    # last_u = np.zeros(C.K)
-    # ind = np.arange(C.K)
+    # last_u = np.zeros(C_K)
+    # ind = np.arange(C_K)
 
     # print('Preparing Pr...')
-    # start1 = time.time()
-    # Pr = P.transpose((0, 2, 1)).reshape(-1, C.K) # TODO encode Pr as a sparse matrix
+    # Pr = P.transpose((0, 2, 1)).reshape(-1, C_K) # TODO encode Pr as a sparse matrix
 
-    # end1 = time.time()
-    # print("Done:", end1 - start1, np.shape(Pr))
+    # print("Done:", np.shape(Pr))
 
 
     # while numIter == 0 or (not np.allclose(Vn, V0, rtol=RTOL, atol=ATOL)): # and np.sum(np.abs(last_u - u_opt)) > ATOL):
     #     numIter += 1
     #     if numIter % 1 == 0:
-    #         end = time.time()
-    #         print(numIter, np.max(np.abs(V0 - Vn)), np.max(np.abs((V0 - Vn)/ (ATOL + RTOL * np.abs(V0)))), np.sum(np.abs(V0 - Vn)), np.sum(np.abs(last_u - u_opt)), end - start)
-    #         start = end
+    #         print(numIter, np.max(np.abs(V0 - Vn)), np.max(np.abs((V0 - Vn)/ (ATOL + RTOL * np.abs(V0)))), np.sum(np.abs(V0 - Vn)), np.sum(np.abs(last_u - u_opt)))
 
     #     # V0 = Vn.copy()
     #     last_u = u_opt.copy()
     #     print("Hey!")
-    #     start1 = time.time()
-    #     # G = np.zeros(C.K)
-    #     # Pi = np.zeros((C.K, C.K))
+    #     # G = np.zeros(C_K)
+    #     # Pi = np.zeros((C_K, C_K))
     #     # G = np.array([Q[i, l] for i, l in enumerate(l_opt)])
     #     # Pi = np.array([P[i, :, l] for i, l in enumerate(l_opt)])
         
@@ -125,38 +108,29 @@ def solution(C: Const) -> tuple[np.array, np.array]:
     #     Pi = Pr[l_opt_r, :] # Pi is sparse !!!
     #     print(np.sum(Pi))
 
-    #     # for i in range(C.K):
+    #     # for i in range(C_K):
     #     #     G[i] = Q[i, l_opt[i]]
     #         # Pi[i, :] = P[i, :, l_opt[i]]
-    #     end1 = time.time()
-    #     print(end1 - start1, np.shape(Pi), np.shape(G))
-    #     start1 = end1
 
     #     print("Computing csr...")
-    #     I_csr = scipy.sparse.eye(C.K, format='csr')
+    #     I_csr = scipy.sparse.eye(C_K, format='csr')
 
     #     A_csr = I_csr - scipy.sparse.csr_matrix(Pi)
-
-    #     end1 = time.time()
-    #     print("Done:", end1 - start1)
-    #     start1 = end1
 
     #     print("Solving (I-P)V = G...")
     #     # return
     #     Vn = scipy.sparse.linalg.spsolve(A_csr, G)
     #     # print(numIter, np.max(np.abs(V0 - Vn)), np.max(np.abs((V0 - Vn)/ (ATOL + RTOL * np.abs(V0)))), np.sum(np.abs(V0 - Vn)), end - start)
 
-    #     end1 = time.time()
-    #     print("Solved!", end1 - start1)
     #     for _ in range(15):
     #         V0 = Vn.copy()
-    #         # Vn = np.ones(C.K) * np.inf
+    #         # Vn = np.ones(C_K) * np.inf
     #         # last_u = u_opt.copy()
 
     #         # all_costs = Q + np.einsum('ijl,j->il', P, V0, optimize=True)
 
     #         PrV0 = np.dot(Pr, V0)
-    #         all_costs = Q + PrV0.reshape(C.K, C.L)
+    #         all_costs = Q + PrV0.reshape(C_K, C.L)
 
     #         l_opt = np.argmin(all_costs, axis=1)
     #         u_opt = np.array(C.input_space)[l_opt] 
@@ -166,7 +140,7 @@ def solution(C: Const) -> tuple[np.array, np.array]:
 
 
 
-    #         # for i in range(C.K):
+    #         # for i in range(C_K):
     #         #     maxC = np.inf
     #         #     for l, u in enumerate(C.input_space):
     #         #         new_cost = Q[i, l] + np.dot(Pr[3 * i + l, :], V0)
@@ -186,12 +160,11 @@ def solution(C: Const) -> tuple[np.array, np.array]:
     # J_opt = Vn
 
     new_costs = scipy.sparse.vstack(sP).dot(J_opt)
-    new_costs = Q.T + new_costs.reshape((C.L, C.K))
+    new_costs = Q.T + new_costs.reshape((C.L, C_K))
 
     l_opt = np.argmin(new_costs, axis=0)
     u_opt = np.array(C.input_space)[l_opt]
     
     # print("num iters:", numIter, np.max(np.abs(V0 - Vn)), np.max(np.abs((V0 - Vn) / (ATOL + RTOL * np.abs(V0)))), np.sum(np.abs(V0 - Vn)))
-    print("total time:", time.time() - real_start)
-    print(J_opt)
+    # print(J_opt)
     return J_opt, u_opt
