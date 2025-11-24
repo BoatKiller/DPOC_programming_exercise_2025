@@ -91,18 +91,18 @@ class CacheTransitionProbabilities:
                 + [C.S_d] * (C.M - 1)
                 + [C.S_h] * C.M
             )
-            C_M = C.M
-            C_X = C.X
+            C_M_p2 = C.M + 2
+            C_X_m1 = C.X - 1
             C_S_h_0 = C.S_h[0]
             self._state_space = [
-                tuple(x) for x in product(*iterables) if self.is_probably_valid_state(x, C_M, C_X, C_S_h_0)
+                tuple(x) for x in product(*iterables) if self.is_probably_valid_state(x, C_M_p2, C_X_m1, C_S_h_0)
             ]
         return self._state_space
     
     def K(self, C: Const):
         return len(self.state_space_on_steroid(C))
 
-    def is_probably_valid_state(self, x, C_M, C_X, C_S_h_0):
+    def is_probably_valid_state(self, x, C_M_p2, C_X_m1, C_S_h_0):
         """Checks if state s is valid for our statespace
            with only the subset of the tests that are needed 
            given the input of state_space_on_steroid().
@@ -115,12 +115,12 @@ class CacheTransitionProbabilities:
         """
 
         # TODO: not clear which order is better (maybe this one)
-        if sum(D:=x[2 : 2 + C_M]) > C_X - 1 or (x[3] == 0 and x[2] <= 0):
+        if sum(D:=x[2 : C_M_p2]) > C_X_m1 or (x[3] == 0 and x[2] <= 0):
             return False
         
         # once a zero appears in d2, ..., dM, all later entries must be zero
         zero_seen = False
-        for d, h in zip(D[1:], x[3 + C_M :]):
+        for d, h in zip(D[1:], x[1 + C_M_p2 :]):
             if d == 0:
                 if h != C_S_h_0:
                     return False
