@@ -100,6 +100,16 @@ class CacheTransitionProbabilities:
         return self._state_space
     
     def K(self, C: Const):
+        if not hasattr(self, '_cached_C') or C != self._cached_C:
+            if hasattr(self, '_transition_probs'):
+                del self._transition_probs
+            if hasattr(self, '_sparse_transition_probs'):
+                del self._sparse_transition_probs
+            if hasattr(self, '_state_indexing'):
+                del self._state_indexing
+            if hasattr(self, '_state_space'):
+                del self._state_space
+            self._cached_C = C
         return len(self.state_space_on_steroid(C))
 
     def is_probably_valid_state(self, x, C_M_p2, C_X_m1, C_S_h_0):
@@ -271,7 +281,6 @@ class CacheTransitionProbabilities:
                 sP.append(sP_l_coo.tocsr())
             
             self._sparse_transition_probs = sP
-            self._cached_C = C
         else:
             import numpy as np
             # Normal caching
@@ -385,25 +394,36 @@ class CacheTransitionProbabilities:
 
             self._transition_probs = P
             self._sparse_transition_probs = sP
-            self._cached_C = C
 
 
     def sparseTransitionProbabilities(self, C: Const):
-        if not hasattr(self, '_sparse_transition_probs') or C != self._cached_C:
+        if not hasattr(self, '_cached_C') or C != self._cached_C:
+            if hasattr(self, '_transition_probs'):
+                del self._transition_probs
+            if hasattr(self, '_sparse_transition_probs'):
+                del self._sparse_transition_probs
             if hasattr(self, '_state_indexing'):
                 del self._state_indexing
             if hasattr(self, '_state_space'):
                 del self._state_space
+            self._cached_C = C
+        if not hasattr(self, '_sparse_transition_probs'):
             self._computeCaches(C, caller='sparse')
         return self._sparse_transition_probs
 
     # @property
     def transitionProbabilities(self, C: Const):
-        if not hasattr(self, '_transition_probs') or C != self._cached_C:
+        if not hasattr(self, '_cached_C') or C != self._cached_C:
+            if hasattr(self, '_transition_probs'):
+                del self._transition_probs
+            if hasattr(self, '_sparse_transition_probs'):
+                del self._sparse_transition_probs
             if hasattr(self, '_state_indexing'):
                 del self._state_indexing
             if hasattr(self, '_state_space'):
                 del self._state_space
+            self._cached_C = C
+        if not hasattr(self, '_transition_probs'):
             self._computeCaches(C, caller='normal')
         return self._transition_probs
     
