@@ -56,39 +56,74 @@ def run_test(test_dir, test_nr: int) -> None:
     # Load constants overrides
     with open(f"{test_dir}/test{test_nr}.pkl", "rb") as f:
         overrides = pickle.load(f)
-    C = apply_overrides_and_instantiate(overrides)
 
-    # Compute fresh
-    start = time.time()
-    P = compute_transition_probabilities(C)
-    # sha = np.shape(P)
-    # cou = np.count_nonzero(P)
-    # print("Shape of P:", sha, cou, cou / (sha[0] * sha[1] * sha[2]))
-    Q = compute_expected_stage_cost(C)
-    end = time.time()
-    pq_time = end - start
-    
-    numIters = 10
+    numIters = 20
     sol_time = np.zeros(numIters)
     for i in range(numIters):
         start = time.time()
+        C = apply_overrides_and_instantiate(overrides)
+        import utils
+        sP = utils.cachedTransProbs.sparseTransitionProbabilities(C)
+        Q = compute_expected_stage_cost(C)
+        end = time.time()
+        sol_time[i] = end - start
+    
+    pq_time = np.mean(sol_time)
+    
+    numIters = 20
+    sol_time = np.zeros(numIters)
+    for i in range(numIters):
+        start = time.time()
+        C = apply_overrides_and_instantiate(overrides)
         J_opt, u_opt = solution(C)
         end = time.time()
         sol_time[i] = end - start
 
     print(f"Test {test_nr}:", pq_time, np.mean(sol_time), np.var(sol_time))
+    return np.mean(sol_time)
     
 
-def main(test_dir) -> None:
+def main(test_dir, test_main) -> None:
     """Main function to run all tests."""
+
+    if test_main:
+        numIters = 20
+
+        sol_time = np.zeros(numIters)
+        for i in range(numIters):
+            start = time.time()
+            C = Const()
+            import utils
+            sP = utils.cachedTransProbs.sparseTransitionProbabilities(C)
+            Q = compute_expected_stage_cost(C)
+            end = time.time()
+            sol_time[i] = end - start
+        
+        pq_time = np.mean(sol_time)
+
+        sol_time = np.zeros(numIters)
+        for i in range(numIters):
+            C = Const()
+            start = time.time()
+            J_opt, u_opt = solution(C)
+            end = time.time()
+            sol_time[i] = end - start
+            print(sol_time[i])
+
+        print(f"Test main:", pq_time, np.mean(sol_time), np.var(sol_time))
+
     test_nr = 0
+    t_sum = 0
     while os.path.exists(f"{test_dir}/test{test_nr}.pkl"):
-        run_test(test_dir, test_nr)
+        t_i = run_test(test_dir, test_nr)
+        t_sum += t_i
         test_nr += 1
     print("-----------")
+    print('sum:', t_sum)
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--custom_test_dir", type=str, default="custom_tests")
+    parser.add_argument("--test_main", action="store_true")
     args = parser.parse_args()
-    main(args.custom_test_dir)
+    main(args.custom_test_dir, args.test_main)
