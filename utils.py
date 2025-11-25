@@ -78,7 +78,7 @@ def is_collision(C: Const, y: int, d1: int, h1: int) -> bool:
 
 class CacheTransitionProbabilities:
 
-    def state_space_on_steroid(self, C: Const) -> List[Tuple[int, ...]]:
+    def _state_space_on_steroid(self, C: Const) -> List[Tuple[int, ...]]:
         """Returns the full state space as a list of tuples.
         
         Returns:
@@ -110,12 +110,12 @@ class CacheTransitionProbabilities:
             if hasattr(self, '_state_space'):
                 del self._state_space
             self._cached_C = C
-        return len(self.state_space_on_steroid(C))
+        return len(self._state_space_on_steroid(C))
 
     def is_probably_valid_state(self, x, C_M_p2, C_X_m1, C_S_h_0):
         """Checks if state s is valid for our statespace
            with only the subset of the tests that are needed 
-           given the input of state_space_on_steroid().
+           given the input of _state_space_on_steroid().
         
         Args:
             x: state tuple (y, v, d1, d2, ..., dM, h1, h2, ..., hM)
@@ -140,7 +140,7 @@ class CacheTransitionProbabilities:
         return True
 
     def _computeCaches(self, C: Const, caller: str):
-        state_space = self.state_space_on_steroid(C)
+        state_space = self._state_space_on_steroid(C)
         input_space = C.input_space
         W_h = C.S_h
         C_K = len(state_space) # NOT using C.K as it calls C.state_space, which I don't want to use
